@@ -27,6 +27,9 @@
 .skim-page .doc-view > * { content-visibility: auto; contain-intrinsic-size: auto 40px; }
 /* txt 는 줄마다 한 조각이다 (13.5px × 1.6) */
 .skim-page .doc-text > div { contain-intrinsic-size: auto 21.6px; }
+/* 그림은 하이브리드 편집기와 같은 상한 (hybrid.ts `.cm-hybrid-image img` 의 60vh, DESIGN §23 H14). 종이 너비 원본 비율로 두면
+   패널에서 그림의 비중이 편집기의 2~3배가 되어 상자가 그림을 지날 때 빨리 움직였다. vh 는 transform 과 무관하게 화면 기준이다 */
+.skim-page img { max-height: 60vh; }
 
 /* 편집기가 지금 보여 주는 범위 */
 .skim-range { position: absolute; left: 0; right: 0; z-index: 2; box-sizing: border-box; background: var(--range); border: 1px solid var(--accent); border-radius: 2px; cursor: grab; }

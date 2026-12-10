@@ -171,6 +171,24 @@ function tableElement(view: EditorView, wrap: HTMLElement, h: Holder) {
   })
 }
 
+/**
+ * 위젯 안이 나중에 커지거나 줄면(그림이 뜸 · Mermaid 가 그려짐 · tsv-view 가 읽힘) 편집기가 높이 지도를 다시 재게 한다 (DESIGN §23 H14).
+ * CodeMirror 는 스크롤 상자의 크기만 지켜보고 안의 변화는 모른다 — 다음 스크롤 · 입력까지 옛 높이로 남아 훑어보기 상자 · 끌기가 어긋나고,
+ * 그때서야 다시 재면서 화면이 튄다. 돌려주는 함수는 destroy 에서 부른다
+ */
+function remeasureOnResize(view: EditorView, dom: HTMLElement): () => void {
+  if (typeof ResizeObserver !== 'function') return () => {}
+  // 처음 붙을 때 한 번 오는 알림은 건너뛴다 — 그때는 어차피 CM 이 잰다
+  let first = true
+  const ro = new ResizeObserver(() => {
+    if (first) { first = false; return }
+    view.requestMeasure()
+  })
+  ro.observe(dom)
+  return () => ro.disconnect()
+}
+const watchers = new WeakMap<HTMLElement, () => void>()
+
 /** 위젯 안 React 트리. 같은 코드면 DOM 을 재사용한다 (eq). 표는 원문이 바뀌어도 DOM 을 이어 쓴다 (updateDOM) */
 class BlockWidget extends WidgetType {
   constructor(readonly kind: BlockKind, readonly code: string, readonly mdPath: string) {
@@ -231,6 +249,7 @@ class BlockWidget extends WidgetType {
     }
     bar.append(btn)
     h.render()
+    watchers.set(wrap, remeasureOnResize(view, wrap))
     return wrap
   }
   /** 표만: 같은 DOM 에 새 원문을 넘긴다 (입력 중인 칸이 그대로 남는다) */
@@ -245,6 +264,8 @@ class BlockWidget extends WidgetType {
     return true
   }
   destroy(dom: HTMLElement) {
+    watchers.get(dom)?.()
+    watchers.delete(dom)
     const h = holders.get(dom)
     holders.delete(dom)
     if (h) window.setTimeout(() => h.root.unmount(), 0)
@@ -262,7 +283,7 @@ class ImageWidget extends WidgetType {
   eq(other: ImageWidget) {
     return other.src === this.src && other.mdPath === this.mdPath && other.alt === this.alt
   }
-  toDOM() {
+  toDOM(view: EditorView) {
     const wrap = document.createElement('div')
     wrap.className = 'cm-hybrid-image'
     const img = document.createElement('img')
@@ -274,7 +295,13 @@ class ImageWidget extends WidgetType {
     img.onload = () => { if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src) }
     imageSrc(this.src, this.mdPath).then((url) => { img.src = url }).catch(fail)
     wrap.appendChild(img)
+    // 그림이 뜨면(또는 못 떠 안내 글로 바뀌면) 높이가 바뀐다 — 편집기에 알린다
+    watchers.set(wrap, remeasureOnResize(view, wrap))
     return wrap
+  }
+  destroy(dom: HTMLElement) {
+    watchers.get(dom)?.()
+    watchers.delete(dom)
   }
   ignoreEvent() {
     return true
