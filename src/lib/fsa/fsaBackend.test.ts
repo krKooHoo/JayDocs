@@ -701,7 +701,7 @@ describe('이미지', () => {
   })
 })
 
-describe('그림 — writeBinary · copyBinary · findFiles (DESIGN §65)', () => {
+describe('그림 — writeBinary · copy · findFiles (DESIGN §65)', () => {
   it('writeBinary 는 바이트 그대로, 폴더는 만든다', async () => {
     const { root, b } = setup()
     await b.writeBinary('설계/assets/a.png', new Uint8Array([0x89, 0x50, 0x00, 0xff]))
@@ -725,16 +725,22 @@ describe('그림 — writeBinary · copyBinary · findFiles (DESIGN §65)', () =
     await expect(b.writeBinary('@제출/assets/a.png', new Uint8Array([1]))).rejects.toThrow('파일 하나만')
     expect(other.names()).toEqual(['제출.md'])
   })
-  it('copyBinary 는 바이트 그대로 — 주 폴더 ↔ 가져온 폴더도, 대상이 있으면 거부', async () => {
+  it('copy 는 바이트 그대로 — 주 폴더 ↔ 가져온 폴더도, 읽기 전용 폴더에서 꺼내도, 대상이 있으면 거부', async () => {
     const { root, ws, b } = setup()
     const bytes = new Uint8Array([0xc7, 0xd1, 0x0d, 0x0a, 0x00])
     root.put('a/x.png', bytes)
     const m = new FakeDir('M')
     ws.mounts.push({ alias: 'M', handle: asDir(m), readOnly: false })
-    await b.copyBinary('a/x.png', '@M/assets/x.png')
+    await b.copy('a/x.png', '@M/assets/x.png')
     expect([...(m.at('assets/x.png') as FakeFile).bytes]).toEqual([...bytes])
     expect(root.at('a/x.png')).toBeDefined()
-    await expect(b.copyBinary('a/x.png', '@M/assets/x.png')).rejects.toThrow('이미 있습니다')
+    await expect(b.copy('a/x.png', '@M/assets/x.png')).rejects.toThrow('이미 있습니다')
+    // 원본이 읽기 전용으로 가져온 폴더여도 꺼낼 수 있다 (예전 경로에서 가져오기)
+    const ro = new FakeDir('R')
+    ro.put('old/y.png', bytes)
+    ws.mounts.push({ alias: 'R', handle: asDir(ro), readOnly: true })
+    await b.copy('@R/old/y.png', 'a/y.png')
+    expect([...(root.at('a/y.png') as FakeFile).bytes]).toEqual([...bytes])
   })
   it('findFiles 는 연 폴더 전체에서 같은 이름 (대소문자 무시) — .git · node_modules 는 건너뛴다', async () => {
     const { root, ws, b } = setup()

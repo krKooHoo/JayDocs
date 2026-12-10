@@ -551,7 +551,8 @@ export class FsaBackend implements Backend {
    * (UTF-8 이 아닌 파일은 write 가 막고, 글로 거치면 BOM · EOL 이 바뀔 수 있다). 대상 검사는 rename 처럼 이름 목록으로 (대소문자 무시)
    */
   async copy(fromPath: string, toPath: string) {
-    const from = await this.locateWritable(fromPath)
+    // 원본은 읽기만 — 읽기 전용으로 가져온 폴더에서 그림을 가져올 수 있게 (§65). 대상은 쓸 수 있는 곳
+    const from = await this.locate(fromPath)
     const to = await this.locateWritable(toPath)
     if (from.rel.toLowerCase() === to.rel.toLowerCase()) throw new Error('같은 경로입니다')
     const kind = await this.kindOf(from)
@@ -609,20 +610,6 @@ export class FsaBackend implements Backend {
     } catch (e) {
       throw fsFail(e, '저장하지 못했습니다')
     }
-  }
-
-  /** S2 의 `copy` 가 들어오면 그것으로 바꾼다 (docAssets 의 `transfer` 한 곳에서만 부른다) */
-  async copyBinary(fromPath: string, toPath: string) {
-    const from = await this.locate(fromPath)
-    let bytes: Uint8Array
-    try {
-      bytes = new Uint8Array(await (await (await this.fileOf(from)).getFile()).arrayBuffer())
-    } catch (e) {
-      throw fsFail(e, '읽지 못했습니다')
-    }
-    await this.writeBinary(toPath, bytes)
-    const to = await this.locate(toPath)
-    if (!sameBytes(bytes, new Uint8Array(await (await (await this.fileOf(to)).getFile()).arrayBuffer()))) throw new Error(`복사한 내용이 다릅니다: ${to.rel}`)
   }
 
   async findFiles(name: string) {

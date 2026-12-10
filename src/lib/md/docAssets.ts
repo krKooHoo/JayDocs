@@ -125,12 +125,11 @@ async function exists(path: string) {
 }
 
 /**
- * 그림 하나를 옮긴다 — 새 자리에 바이트 그대로 복사하고 원본을 지운다(Jay, 2026-12-10).
- * **S2 의 `Backend.copy` 가 들어오면 여기 `copyBinary` 를 `copy` 로 바꾼다** — 그림 옮기기는 모두 이 함수를 거친다.
- * 원본을 지우지 못하면(읽기 전용으로 가져온 폴더) 복사본은 두고 그 이유를 돌려준다
+ * 그림 하나를 옮긴다 — 새 자리에 바이트 그대로 복사(`Backend.copy`, §63 과 같은 함수)하고 원본을 지운다(Jay, 2026-12-10).
+ * 그림 옮기기는 모두 이 함수를 거친다. 원본을 지우지 못하면(읽기 전용으로 가져온 폴더) 복사본은 두고 그 이유를 돌려준다
  */
 export async function transfer(from: string, to: string): Promise<{ removed: true } | { removed: false; reason: string }> {
-  await backend().copyBinary(from, to)
+  await backend().copy(from, to)
   try {
     await backend().remove(from)
     return { removed: true }
