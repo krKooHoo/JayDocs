@@ -11,6 +11,7 @@ import { foldAllSections, foldSectionAtCursor, foldedKeys, hasFoldEffects, loadF
 import { runSectionAction, type SectionAction } from '../lib/md/sections'
 import { invisiblesExtension, invisiblesOn, onInvisibles } from '../lib/invisibles'
 import { attachScrollSync, useScrollSync } from '../lib/md/scrollSync'
+import { onVimMode, useVimStatus, vimComp, vimExtension } from '../lib/vimMode'
 import { isSkimPath, useSkimPanelState } from '../lib/skim/panel'
 import { fileTypeOf } from '../lib/filetypes.mjs'
 import { formatJson, jsonError } from '../lib/jsonText'
@@ -244,7 +245,10 @@ export function MarkdownPane({ path, onSplit }: { path: string; onSplit: () => v
     })
     // 보이지 않는 문자 켜고 끄기 — 열린 편집기 모두
     const unInv = onInvisibles(() => view.dispatch({ effects: invComp.current.reconfigure(invisiblesOn() ? invisiblesExtension() : []) }))
+    // Vim 모드 켜고 끄기 (DESIGN §62) — 열린 편집기 모두. 커서 · 되돌리기 이력은 남는다
+    const unVim = onVimMode(() => view.dispatch({ effects: vimComp.reconfigure(vimExtension()) }))
     return () => {
+      unVim()
       unInv()
       window.clearTimeout(foldTimer)
       if (foldPending) saveFolds(path, foldedKeys(foldPending)) // 닫기 직전에 접은 것도 남긴다
@@ -275,6 +279,8 @@ export function MarkdownPane({ path, onSplit }: { path: string; onSplit: () => v
   }, [])
 
   const dirty = store.isDirty(path)
+  // Vim 모드 (DESIGN §62) — 상태 줄에 지금 모드. 미리보기 전용 모드는 편집기가 숨어 있어 두지 않는다
+  const vimStatus = useVimStatus(skimView)
   const bakeErrors = d?.kind === 'text' ? d.bakeErrors : []
 
   // 훑어보기 패널 (DESIGN §25 SK6): md · txt 에만, 켜져 있고 문서 창이 하나일 때만 보인다
@@ -408,7 +414,7 @@ export function MarkdownPane({ path, onSplit }: { path: string; onSplit: () => v
         {(mode === 'split' || mode === 'preview') && ready && <PreviewPane path={path} lines={(mode === 'preview' && skimShown) || syncShown} />}
         {skimShown && <SkimPanel key={'skim:' + path} path={path} mode={mode} view={skimView} ping={skimPing} body={bodyRef} />}
       </div>
-      <DocStatus path={path} />
+      <DocStatus path={path} extra={vimStatus && mode !== 'preview' ? <span className="ds-item ds-vim" title="Vim 모드 — 켜고 끄기는 팔레트의 'Vim 모드 끄기'">VIM: {vimStatus}</span> : null} />
     </div>
   )
 }
