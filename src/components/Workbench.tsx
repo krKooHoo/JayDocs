@@ -676,7 +676,7 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
         id: c.id,
         label: c.label,
         run: () => { const tab = activeTab(); if (tab && activeOf(c.scope)) sendToPane(tab.getId(), c.id) },
-        enabled: () => { const path = activeOf(c.scope); return !!path && (!c.edits || !store.isReadOnly(path)) },
+        enabled: () => { const path = activeOf(c.scope); return !!path && (!c.edits || !store.isReadOnly(path)) && (!c.when || c.when()) },
       })),
       { id: 'conflictTakeDisk', label: '충돌: 디스크 내용 받기 (내 수정 버림)', run: () => { const p = conflictPath(); if (p) store.takeDisk(p) }, enabled: () => !!conflictPath() },
       { id: 'conflictOverwrite', label: '충돌: 내 내용으로 덮어쓰기', run: () => { const p = conflictPath(); if (p) void store.overwrite(p) }, enabled: () => !!conflictPath() },

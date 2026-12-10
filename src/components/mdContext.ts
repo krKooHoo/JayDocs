@@ -6,6 +6,7 @@ import { parseTsvViewSpec, resolveViewPath } from '../lib/md/tsvView'
 import type { MarkdownSpot, SpotAnchor } from '../lib/contextMenu'
 import { resolveLink } from './PreviewPane'
 import { lastMdView } from './tableCommands'
+import { canImportCursorImage } from '../lib/md/imageState'
 
 /**
  * 마크다운 창의 맥락 메뉴 자리 (DESIGN §40) — 커서 · 포커스가 표 · 문서 링크 · tsv-view · Mermaid 위인가.
@@ -129,5 +130,6 @@ export function readMarkdownSpot(view: EditorView | null, target: Element, point
     readOnly: info.readOnly,
     mode: info.mode,
     ...ctx,
+    image: info.markdown && canImportCursorImage(),
   }
 }
