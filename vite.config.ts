@@ -4,13 +4,15 @@ import react from '@vitejs/plugin-react'
 // 개발: `npm run dev`. 배포: `npm run build` → dist/ 를 Pages 에 올린다.
 // base 를 상대 경로로 두어 어떤 주소 아래에 올려도 돈다.
 // 화면에 보이는 버전은 빌드 날짜와 커밋이다 (GITHUB_SHA 는 Actions 가 준다).
+// 날짜는 한국 시간 — Actions 는 UTC 라 저녁에 올리면 전날로 찍혀 PATCHNOTES.md 의 제목(한국 날짜)과 어긋났다 (DESIGN §22 U5)
 const sha = process.env.GITHUB_SHA?.slice(0, 7)
+const buildDate = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
 
 export default defineConfig({
   base: './',
   plugins: [react()],
   define: {
-    __APP_VERSION__: JSON.stringify(sha ? `${new Date().toISOString().slice(0, 10)} · ${sha}` : '로컬 빌드'),
+    __APP_VERSION__: JSON.stringify(sha ? `${buildDate} · ${sha}` : '로컬 빌드'),
   },
   build: {
     target: 'es2022',
