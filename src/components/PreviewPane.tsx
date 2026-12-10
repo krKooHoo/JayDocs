@@ -7,6 +7,7 @@ import { openPath } from '../lib/nav'
 import { useTheme } from '../lib/theme'
 import { applyTsvView, parseTsvViewSpec, resolveViewPath, rowRecord, type TsvViewResult } from '../lib/md/tsvView'
 import { compileTemplate } from '../lib/md/template'
+import { onImagesChanged } from '../lib/md/imageState'
 import { stripBaked, stripBakedWithLines } from '../lib/md/bake'
 import { LINE_ATTR, rehypeSourceLines } from '../lib/md/sourceLines'
 import { columnLetter, deriveSchema, isNumericType, type TableSchema } from '../lib/tsv/schema'
@@ -538,6 +539,9 @@ export function imageSrc(src: string, mdPath: string): Promise<string> {
 function LocalImage({ src, mdPath, alt, ...rest }: ComponentProps<'img'> & { src: string; mdPath: string }) {
   const [url, setUrl] = useState<string | undefined>()
   const [failed, setFailed] = useState(false)
+  /** 깨진 그림은 그림 파일이 생기면(옮기기 · 가져오기 · 붙여넣기, DESIGN §65) 다시 불러온다 */
+  const [retry, setRetry] = useState(0)
+  useEffect(() => (failed ? onImagesChanged(() => setRetry((n) => n + 1)) : undefined), [failed])
   useEffect(() => {
     let alive = true
     let made: string | undefined
@@ -551,8 +555,8 @@ function LocalImage({ src, mdPath, alt, ...rest }: ComponentProps<'img'> & { src
       alive = false
       if (made) URL.revokeObjectURL(made)
     }
-  }, [src, mdPath])
-  if (failed) return <span className="banner-item">이미지를 불러오지 못했습니다: {alt || src}</span>
+  }, [src, mdPath, retry])
+  if (failed) return <span className="banner-item">그림을 찾지 못했습니다: {resolveLink(src.split('#')[0], mdPath)} — Alt+Enter 로 예전 경로에서 가져오기</span>
   return <img src={url} alt={alt} loading="lazy" {...rest} />
 }
 

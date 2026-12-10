@@ -72,6 +72,8 @@ export interface MarkdownSpot extends SpotBase {
   tsvView: string | null
   /** 커서가 ```mermaid 펜스 안 · 다이어그램에 포커스 */
   mermaid: boolean
+  /** 커서 줄에 찾지 못한 그림 링크가 있다 — 예전 경로에서 가져오기 (DESIGN §65 I9) */
+  image?: boolean
 }
 
 /** 탭 제목 */
@@ -158,6 +160,7 @@ export function markdownContextIds(s: MarkdownSpot): string[] {
   const ids: string[] = []
   if (s.table) ids.push('mdTableRowBelow', 'mdTableColRight', 'mdTableDeleteRow', 'mdTableDeleteCol')
   if (s.link) ids.push('openLinkAtCursor', 'openLinkAtCursorSide')
+  if (s.image && s.mode !== 'preview') ids.push('editorImageFromOld')
   if (s.tsvView) ids.push('openTsvViewGrid')
   if (s.json) ids.push('formatJson')
   // 편집기 찾기 · 바꾸기 (DESIGN §45 K6) — 미리보기 전용 모드에는 편집기가 없다

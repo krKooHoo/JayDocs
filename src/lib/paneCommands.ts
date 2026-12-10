@@ -8,6 +8,7 @@
  *   표에 따로 줄이 없는 키(되돌리기 · 다시 실행)만 여기에 `keys` 로 적는다.
  * - 막대에 단추를 더하면 여기에도 넣는다 — `paneCommands.test.ts` 가 막대마다 빠진 단추를 찾는다.
  */
+import { canImportCursorImage } from './md/imageState'
 
 /** grid: 표(그리드) · md: 마크다운 창 · editor: 글 편집기(CodeMirror — .md · .txt · .json) */
 export type PaneScope = 'grid' | 'md' | 'editor'
@@ -25,6 +26,8 @@ export interface PaneCommand {
   keys?: string
   /** 막대에 단추가 없다 — 키 · 팔레트 · 맥락 메뉴(DESIGN §40)로만 닿는다 (그리드 채우기, 편집기의 찾기 · 바꾸기 — DESIGN §45) */
   noButton?: true
+  /** 범위 · 읽기 전용 말고 더 볼 조건 (그림 가져오기는 커서 줄의 그림이 없을 때만, DESIGN §65) */
+  when?: () => boolean
 }
 
 export const PANE_COMMANDS: readonly PaneCommand[] = [
@@ -75,6 +78,9 @@ export const PANE_COMMANDS: readonly PaneCommand[] = [
   // ---- 글 편집기 (막대 단추 없음 — 키는 편집기가 직접 받는다, DESIGN §45)
   { id: 'editorFind', label: '편집기: 찾기', title: '찾기', scope: 'editor', noButton: true },
   { id: 'editorReplace', label: '편집기: 바꾸기', title: '바꾸기', scope: 'editor', noButton: true },
+  // ---- 그림 (DESIGN §65) — .md 편집기. 붙여넣기의 키는 Ctrl+V 그대로, 가져오기는 맥락 메뉴(Alt+Enter)로 닿는다
+  { id: 'editorPasteImage', label: '편집기: 클립보드의 그림 붙여넣기 (문서 폴더의 assets/ 에 저장하고 링크)', title: '그림 붙여넣기', scope: 'editor', edits: true, noButton: true },
+  { id: 'editorImageFromOld', label: '편집기: 이 그림을 예전 경로에서 가져오기 (커서 줄의 그림 파일이 없을 때)', title: '예전 경로에서 가져오기', scope: 'editor', noButton: true, when: canImportCursorImage },
 ]
 
 export const PANE_COMMAND_IDS: ReadonlySet<string> = new Set(PANE_COMMANDS.map((c) => c.id))

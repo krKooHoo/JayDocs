@@ -30,6 +30,7 @@ import { hybrid } from './hybrid'
 import { mdTableExtension } from './tableCommands'
 import { readMarkdownSpot, setMdViewPath } from './mdContext'
 import { registerSpotReader, type SpotReader } from '../lib/contextMenu'
+import { runImageCommand } from '../lib/md/pasteImage'
 
 type Mode = 'source' | 'hybrid' | 'preview' | 'split'
 const MODES: Mode[] = ['source', 'hybrid', 'split', 'preview']
@@ -107,6 +108,8 @@ export function MarkdownPane({ path, onSplit }: { path: string; onSplit: () => v
       else openReplacePanel(view)
       return
     }
+    // 그림 붙여넣기 · 예전 경로에서 가져오기 (DESIGN §65)
+    if (id === 'editorPasteImage' || id === 'editorImageFromOld') { runImageCommand(id, viewRef.current, path, modeRef.current === 'preview'); return }
     if (!isMarkdownPath(path)) return
     // 제목 접기 (DESIGN §52)
     if (id === 'mdFold' || id === 'mdUnfold' || id === 'mdFoldAll' || id === 'mdUnfoldAll') {

@@ -10,6 +10,7 @@ import { linter, lintGutter } from '@codemirror/lint'
 import { fileTypeOf } from './filetypes.mjs'
 import { codeColors } from './code/cmColors'
 import { foldSectionAtCursor, mdFolding, unfoldSectionAtCursor } from './md/folding'
+import { pasteImageExtension } from './md/pasteImage'
 
 /** CodeMirror 공통 설정 — 마크다운 창과 평문/JSON 창이 같이 쓴다. */
 
@@ -156,6 +157,7 @@ export function baseExtensions(path: string, opts: EditorOptions = {}): Extensio
     EditorState.phrases.of(KO_PHRASES),
     search({ top: true }),
   ]
+  if (isMd) ext.push(pasteImageExtension(path)) // 그림 붙여넣기 · 그림 URL (DESIGN §65)
   if (opts.readOnly) {
     ext.push(EditorState.readOnly.of(true), EditorView.editable.of(false), keymap.of([...defaultKeymap, ...searchKeymap, { key: 'Mod-h', run: openReplacePanel, scope: 'editor search-panel' }]))
   } else {

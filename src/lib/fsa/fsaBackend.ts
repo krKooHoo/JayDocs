@@ -565,6 +565,57 @@ export class FsaBackend implements Backend {
     return URL.createObjectURL(new Blob([file], { type }))
   }
 
+  // ---------------------------------------------------------------- 그림 (DESIGN §65)
+  async writeBinary(path: string, bytes: Uint8Array) {
+    const l = await this.locateWritable(path)
+    if ((await this.kindOf(l)) !== null) throw new Error(`이미 있습니다: ${l.rel}`)
+    try {
+      const dir = await this.parent(l, true)
+      await writeAll(await dir.getFileHandle(l.segs[l.segs.length - 1], { create: true }), bytes as Uint8Array<ArrayBuffer>)
+    } catch (e) {
+      throw fsFail(e, '저장하지 못했습니다')
+    }
+  }
+
+  /** S2 의 `copy` 가 들어오면 그것으로 바꾼다 (docAssets 의 `transfer` 한 곳에서만 부른다) */
+  async copyBinary(fromPath: string, toPath: string) {
+    const from = await this.locate(fromPath)
+    let bytes: Uint8Array
+    try {
+      bytes = new Uint8Array(await (await (await this.fileOf(from)).getFile()).arrayBuffer())
+    } catch (e) {
+      throw fsFail(e, '읽지 못했습니다')
+    }
+    await this.writeBinary(toPath, bytes)
+    const to = await this.locate(toPath)
+    if (!sameBytes(bytes, new Uint8Array(await (await (await this.fileOf(to)).getFile()).arrayBuffer()))) throw new Error(`복사한 내용이 다릅니다: ${to.rel}`)
+  }
+
+  async findFiles(name: string) {
+    const want = name.toLowerCase()
+    const out: string[] = []
+    for (const root of [this.primary(), ...this.ws.mounts.map((m) => this.rootOf(m))]) {
+      if (root.file) {
+        if (root.handle.name.toLowerCase() === want) out.push(joinRootPath(root.alias, root.handle.name))
+        continue
+      }
+      const ignore = root.alias === null ? IGNORE_DIRS : new Set([...IGNORE_DIRS, ...MOUNT_IGNORE_DIRS])
+      let budget = MOUNT_SCAN_LIMIT
+      const walk = async (dir: Dir, rel: string) => {
+        try {
+          for await (const [n, h] of dir.entries()) {
+            if (n.startsWith('.') || ignore.has(n) || --budget < 0) continue
+            const inner = rel ? `${rel}/${n}` : n
+            if (h.kind === 'directory') await walk(h as Dir, inner)
+            else if (n.toLowerCase() === want) out.push(joinRootPath(root.alias, inner))
+          }
+        } catch { /* 읽을 수 없는 폴더는 건너뛴다 */ }
+      }
+      await walk(root.handle, '')
+    }
+    return out
+  }
+
   // ---------------------------------------------------------------- 변경 감지
   watching() {
     return this.Observer !== null

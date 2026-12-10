@@ -104,6 +104,15 @@ export interface Backend {
   remove(path: string, recursive?: boolean): Promise<void>
   /** 이미지 같은 원본 파일을 <img src> 로 쓸 수 있는 주소 (다 쓰면 revokeObjectURL) */
   rawUrl(path: string): Promise<string>
+  /** 바이트를 새 파일로 (붙여 넣은 그림, DESIGN §65). 폴더는 만든다. 있는 파일은 덮어쓰지 않는다 */
+  writeBinary(path: string, bytes: Uint8Array): Promise<void>
+  /**
+   * 파일을 바이트 그대로 새 자리로 복사 (그림을 함께 옮기기 · 예전 경로에서 가져오기, DESIGN §65). 주 폴더 ↔ 가져온 폴더도 된다.
+   * 대상이 있으면 거부. S2 의 `copy` 와 같은 일 — 합칠 때 `copy` 로 바꾸고 이것은 지운다
+   */
+  copyBinary(from: string, to: string): Promise<void>
+  /** 연 폴더 전체(가져온 폴더 포함)에서 이름이 같은 파일의 앱 경로 (대소문자 무시). 트리와 같은 폴더를 건너뛰고 같은 한도까지 훑는다 */
+  findFiles(name: string): Promise<string[]>
   /** 변경을 실시간으로 받는가 (아니면 창에 포커스가 올 때와 몇 초마다 확인) */
   watching(): boolean
   subscribe(handler: (e: ChangeEvent) => void): () => void

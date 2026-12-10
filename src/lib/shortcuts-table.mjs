@@ -146,6 +146,8 @@ export const SHORTCUTS = [
       { keys: 'Shift+Alt+↓', label: '줄 복제' },
       { keys: 'Ctrl+/', label: '주석 토글' },
       { keys: 'Tab / Shift+Tab', label: '들여쓰기 / 내어쓰기' },
+      { keys: 'Ctrl+V (그림)', palette: 'editorPasteImage', label: '그림 붙여넣기 — 클립보드에 그림만 있으면(캡처 도구 등) 문서와 같은 폴더의 assets/ 에 "문서 이름-날짜-시각.png" 로 저장하고 커서에 ![](assets/…) 를 넣는다. 여러 장이면 줄마다. 글이 함께 있으면(Excel · Word) 글을 붙인다. 그림 URL(.png .jpg .gif .webp .svg 로 끝나는 http 주소) 하나를 붙이면 ![](주소). 읽기 전용 · 파일 하나만 가져온 곳에서는 저장하지 않는다' },
+      { keys: 'Alt+Enter (그림 링크 줄)', label: '그림을 찾지 못하면 맥락 메뉴의 "이 그림을 예전 경로에서 가져오기" — 이 문서의 예전 경로(앱에서 한 이름 바꾸기 · 옮기기)와 연 폴더의 assets/ 에서 같은 이름을 찾아 링크 자리로 옮긴다. 문서를 F2 로 다른 폴더로 옮기면 상대 경로 그림은 저절로 함께 옮겨진다' },
     ],
   },
   {

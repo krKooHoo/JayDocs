@@ -41,6 +41,7 @@ import { DOC_EXTS_LABEL, fileTypeOf } from './lib/filetypes.mjs'
 import { recentCommands, recentFiles, recentRanks, recordRecentCommand } from './lib/recents'
 import { forgetPinned, movePinned, togglePinned, usePins } from './lib/pins'
 import { noteLineJump } from './lib/navHistory'
+import { docMoved } from './lib/md/docAssets'
 import { anchorOf, availableContextCommands, spotAt, type SpotAnchor } from './lib/contextMenu'
 
 type Phase =
@@ -548,6 +549,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
     })
     if (!moved.to) return
     dismissNotice(FILE_NOTICE)
+    void docMoved(path, moved.to) // 이름 바꾸기 기록 · 다른 폴더로 옮겼으면 그림도 함께 (DESIGN §65)
     bench.current?.renamePaths(path, moved.to, false)
     movePinned(layoutId, path, moved.to) // 고정은 새 경로로 (DESIGN §49)
     await refreshTree()

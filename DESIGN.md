@@ -824,7 +824,7 @@ X13 측정 — Node 22.18 · Ryzen 7 2700X, vitest 안에서 `setCell` → `deri
 
 잰 값(개발 빌드 · OPFS · 가려진 내장 브라우저, 문서 300개 · 7.8 MB · 500 KB 표 12개 포함): 창은 32~35ms 에 뜨고 첫 화면 33장은 약 480ms, 썸네일 하나는 10~19ms 라 큰 파일이 섞여도 멎지 않았다. 그래서 큰 표의 앞부분만 읽는 옵션은 넣지 않았다(표는 60행만 그리지만 읽고 파싱하는 것은 파일 전체다).
 
-**이 브라우저에 남는 사용자 설정**(2026-11-20 에 훑어 확인 — 전부 localStorage, 리포 · 문서 폴더에는 아무것도 쓰지 않는다): 탭 · 분할 · 트리 너비(`jaydocs.layout.v1:<작업 공간>`), 트리 펼침(`jaydocs.tree.expanded:<작업 공간>`), 표의 열 너비(`jaydocs.colw:<경로>`), 마크다운 보기 모드(`jaydocs.mdmode:<경로>`), 테마(`jaydocs.theme`), 최근 명령 · 파일(`jaydocs.recent.*`), 훑어보기 패널 켬 · 너비(`jaydocs.skim.on` · `jaydocs.skim.width`), 훑어보기 창 크기 · 배율(`jaydocs.quicklook`). 사용자가 끌어서 바꿀 수 있는 크기 가운데 저장되지 않는 것은 없다. 분할 보기 모드의 편집기 : 미리보기 비율은 끌어서 바꾸는 기능 자체가 없다(반반 고정).
+**이 브라우저에 남는 사용자 설정**(2026-11-20 에 훑어 확인 — 전부 localStorage, 리포 · 문서 폴더에는 아무것도 쓰지 않는다): 탭 · 분할 · 트리 너비(`jaydocs.layout.v1:<작업 공간>`), 트리 펼침(`jaydocs.tree.expanded:<작업 공간>`), 표의 열 너비(`jaydocs.colw:<경로>`), 마크다운 보기 모드(`jaydocs.mdmode:<경로>`), 테마(`jaydocs.theme`), 최근 명령 · 파일(`jaydocs.recent.*`), 훑어보기 패널 켬 · 너비(`jaydocs.skim.on` · `jaydocs.skim.width`), 훑어보기 창 크기 · 배율(`jaydocs.quicklook`), 이름 바꾸기 · 옮기기 기록(`jaydocs.renames:<작업 공간>` — 그림을 예전 경로에서 가져올 때, §65). 사용자가 끌어서 바꿀 수 있는 크기 가운데 저장되지 않는 것은 없다. 분할 보기 모드의 편집기 : 미리보기 비율은 끌어서 바꾸는 기능 자체가 없다(반반 고정).
 
 ### 25.5 확인하지 못한 것 (TESTCASES §19)
 
@@ -1780,6 +1780,48 @@ UI/UX 개편 E1(`docs/research/apple-uiux/ADOPT.md`, Numbers 의 열 메뉴 · �
 
 - 자동화의 `Ctrl+Alt+-` 가 그리드에 닿지 않아 행 삭제는 팔레트로만 봤다(같은 처리를 탄다). `Alt+↑/↓` · `Shift+Alt+↓` 를 막는 것은 같은 `rowOp` 분기라 따로 누르지 않았다.
 - 실제 마우스로 `▾` 에 올리기(투명 → 보임), 오른쪽 클릭으로 연 메뉴, 같은 문서를 분할한 두 창의 서로 다른 보기, tsv-view · diff 에서 숨은 행으로 가기, 열 조작 뒤 보기가 따라가는 것(단위 테스트만), Mac · Edge 앱 · 실제 폴더.
+
+## 65. 그림 붙여넣기 · 그림 URL · 문서와 함께 옮기기 (2026-12-10)
+
+Jay 요청(2026-12-10, 결정은 Jay 가 정한 것 — URL 은 단순 그림만, 가져오기는 키 없이 `Alt+Enter`, 옮기기는 복사 후 원본 삭제). `.md` 편집기에서 캡처한 그림을 `Ctrl+V` 로 붙이면 문서 폴더의 `assets/` 에 파일로 저장하고 커서에 링크를 넣는다. 문서를 다른 폴더로 옮기면 그림도 따라가고, 찾지 못한 그림은 예전 경로에서 가져온다.
+
+원칙 확인: 1 맞음(`Ctrl+V` 하나, 팔레트 명령 둘, 가져오기는 맥락 메뉴) · 7 **주의** — 그림 파일을 문서 폴더에 새로 만든다(사용자가 붙인 결과다). **문서 바이트는 삽입한 한 줄 말고는 바뀌지 않는다** — 옮길 때 링크를 고쳐 쓰지 않고 그림을 같은 상대 위치로 옮긴다. 이름 바꾸기 기록은 이 브라우저(localStorage)에만 · 4 맞음(가져온 폴더에서는 그 폴더 안에, 읽기 전용 · 파일 하나만 가져온 곳은 거부) · 2 맞음(붙일 때 · 옮길 때만 일한다. 커서가 그림 링크 줄로 갈 때 `stat` 한 번) · 6 맞음(Clipboard · FSA 는 Chrome · Edge 같다) · 3 · 5 상관없음.
+
+| # | 결정 | 근거 |
+|---|---|---|
+| I1 | `.md` 편집기의 `paste` 에 `image/*` 파일이 있으면 저장하고 `![](assets/…)` 를 커서에 넣는다. 여러 장이면 줄마다. **글(`text/plain`)이 함께 있으면 글을 붙인다** — Excel · Word 는 복사한 칸 · 글의 그림도 같이 넣어서, 그때 그림을 저장하면 표가 그림이 된다 | Obsidian · VS Code. 글 우선은 만들며 더한 것(계획서에 없음) |
+| I2 | 문서와 같은 폴더의 `assets/` 에 `<문서 이름>-<yyyyMMdd-HHmmss>.<png · jpg · gif · webp>`(이 컴퓨터 시각, 클립보드 형식대로 — 그 밖의 형식은 알리고 저장하지 않는다). 같은 이름이면 `-2`, `-3`. 경로에 빈칸 · 괄호가 있으면 `![](<assets/…>)` 로 감싼다(CommonMark) | 미리보기의 `LocalImage` 가 상대 경로를 이미 푼다. 트리는 문서 형식만 보여 그림은 안 보인다 |
+| I3 | `Backend.writeBinary(path, bytes)` — `createWritable` 로 바이트, 폴더는 만들고 **있는 파일은 덮어쓰지 않는다**(대소문자 무시). 함께 옮기기 · 가져오기용으로 `copyBinary(from, to)`(바이트 그대로, 주 폴더 ↔ 가져온 폴더도, 대상이 있으면 거부, 복사 뒤 바이트 비교)와 `findFiles(name)`(연 폴더 전체에서 같은 이름, 트리와 같은 무시 폴더 · 한도) | `write` 는 글(UTF-8 검사)이다. `copyBinary` 는 같은 날 만든 S2(트리 복제)의 `copy` 와 같은 일 — 합칠 때 `copy` 로 바꾼다(아래) |
+| I4 | 읽기 전용 편집기(읽기 전용으로 가져온 폴더 · UTF-8 이 아닌 문서) · 파일 하나만 가져온 곳 → 알림 "읽기 전용이라 그림을 저장할 수 없습니다", 붙이지 않는다 | 기존 규칙 |
+| I5 | 붙이는 글이 **그림 URL 하나**(`.png .jpg .jpeg .gif .webp .svg` 로 끝나는 http(s), 앞뒤 빈칸은 무시, 안에 빈칸 · 줄바꿈이 없다)면 `![](url)`. `?raw=1` 처럼 뒤가 붙은 것 · 유튜브 · 다른 URL · 글은 그대로 | Jay: 단순 그림만 |
+| I6 | 하이브리드도 같다(같은 편집기). 하이브리드 표 칸(textarea) · 위젯 안의 입력 칸은 제 붙여넣기를 쓴다 | |
+| I7 | 팔레트 **편집기: 클립보드의 그림 붙여넣기**(범위 `editor`, 단추 · 키 없음 — 단축키 표에는 `Ctrl+V (그림)` 줄에 `palette` 로, 안내 창 `hint` 는 없음). `navigator.clipboard.read()` 로 같은 일. 권한이 막히면(내장 브라우저) 알림. 글 문서(.txt · .json)에서는 "마크다운 문서에서만" | 원칙 1 |
+| I8 | **문서를 옮기면 그림도**: `App.tsx` 의 이름 바꾸기 뒤 한 줄(`docMoved`). 폴더가 바뀌었고 `.md` 일 때만, 저장된 본문에서 `![…](상대 경로)` 중 문서 폴더 아래를 가리키는 것(구문 트리로 — 코드 블록 · `<img>` · http · `/…` · `../` 는 빼고)을 같은 상대 위치로 **복사 후 원본 삭제**. 원본 자리에 없는 그림은 건너뛰고, 새 자리에 같은 이름이 있으면 그 그림은 두고 알린다. 옮긴 뒤 **비게 된 `assets/`(와 그 안 폴더)는 지운다**(재귀 없이 — 남은 파일이 있으면 그대로). 알림 "그림 N개를 함께 옮김" | FSA 는 폴더를 넘는 move 가 없다. 빈 폴더 지우기는 만들며 더한 것 — 주 폴더 트리는 빈 폴더도 보여 `assets` 가 남았다 |
+| I9 | **예전 경로에서 가져오기**: 팔레트 **편집기: 이 그림을 예전 경로에서 가져오기** · 맥락 메뉴(`Alt+Enter`, 커서 줄에 그 그림 링크가 있을 때 맨 위). 커서 줄의 그림 파일이 없을 때만 켜진다 — `enabled` 는 동기라 커서가 그림 링크 줄로 갈 때 미리 `stat` 해 둔다(`lib/md/imageState.ts`, 확인 중이면 켜 두고 실행 때 다시 본다). 찾는 곳 ① 이 문서의 예전 경로들(앱에서 한 이름 바꾸기 · 옮기기 기록 `jaydocs.renames:<작업 공간>`, 200개까지, 여러 번 옮겼으면 거슬러)에서 같은 상대 링크를 푼 자리 ② 없으면 연 폴더 전체(가져온 폴더 포함)의 `assets/` 폴더들에서 같은 파일 이름. 하나면 바로, **여럿이면 번호를 받는 대화상자**(`askText`, 칸 아래에 `1) 경로   2) 경로`)로 고른다. 옮기기는 I8 과 같다 — 원본이 읽기 전용으로 가져온 곳이면 복사만 하고 알린다. 알림 "가져옴: 예전경로 → 새경로" | 목록 창(파일 검색과 같은 팔레트)은 App 안의 overlay 라 편집기 명령에서 띄울 통로를 새로 만들어야 한다 — 번호 대화상자가 작은 쪽 |
+| I10 | 미리보기의 깨진 그림 자리: "그림을 찾지 못했습니다: 경로 — Alt+Enter 로 예전 경로에서 가져오기". 깨진 그림은 그림 파일이 생기면(옮기기 · 가져오기 · 붙여넣기의 `imagesChanged`) 다시 불러온다 | 문서를 옮기면 미리보기가 새 경로로 먼저 그려지고, 가져오기는 문서 글이 안 바뀌어 미리보기가 다시 그려지지 않는다 |
+
+바뀐 것: `.md` 편집기의 붙여넣기(그림 · 그림 URL), `F2` 이름 바꾸기 · 옮기기가 그림을 함께 옮기고 기록을 남긴다, 미리보기의 깨진 그림 글. 문서 바이트 · 트리 · 다른 형식의 붙여넣기는 그대로.
+
+**합칠 때(S2 다음)**: S2 가 `Backend.copy(from, to)` 를 넣으면 `lib/md/docAssets.ts` 의 `transfer()` 안 `backend().copyBinary(…)` 한 줄을 `backend().copy(…)` 로 바꾸고, `Backend.copyBinary` · `FsaBackend.copyBinary` 와 그 테스트(`fsaBackend.test.ts` "copyBinary …")를 지운다. 그림 옮기기는 모두 `transfer()` 를 거친다. S2 의 `copy` 가 주 폴더 ↔ 가져온 폴더를 막는다면 I9 ② 의 가져온 폴더 후보만 `copyBinary` 식으로 남겨야 한다 — 그때 확인.
+
+코드: `lib/md/pasteImage.ts`(새 — 이름 · 시각 · 그림 URL 판정 · 클립보드 그림 고르기는 순수 함수, `saveImages` · `paste` 처리기 · `pasteClipboardImage` · `runImageCommand` · `pasteImageExtension`), `lib/md/docAssets.ts`(새 — `relUnderDoc` · `imageLinksOf` · `imageAtCursor` · `imageCursorWatch`, `transfer` · `moveDocAssets` · `docMoved`, 기록 `addRename` · `previousPaths` · `noteRename` · `previousPathsOf`, `findMissingImage` · `importOldImage`), `lib/md/imageState.ts`(새 — 커서 줄 그림 상태 · `canImportCursorImage` · `imagesChanged`), `lib/backend.ts` · `lib/fsa/fsaBackend.ts`(`writeBinary` · `copyBinary` · `findFiles`), `lib/cm.ts`(`.md` 일 때 한 줄), `lib/paneCommands.ts`(명령 둘, `when`), `components/Workbench.tsx`(`when` 한 조건), `components/MarkdownPane.tsx`(명령 한 줄), `lib/contextMenu.ts` · `components/mdContext.ts`(`image`), `App.tsx`(`docMoved` 한 줄), `components/PreviewPane.tsx`(I10), `shortcuts-table.mjs`(마크다운 그룹 두 줄). 테스트 `pasteImage.test.ts` · `docAssets.test.ts` · `fsaBackend.test.ts`(그림 절).
+
+### 65.1 확인한 것
+
+`npx tsc -b` · `npm test`(61 파일) · `npm run build` · `npm run lint`(새 경고 없음). dev `?opfs` + 내장 브라우저, `ClipboardEvent('paste')` 에 캔버스로 만든 40×20 PNG `File` 을 넣어 `.cm-content` 에 보냄:
+- `docs/개요.md`(분할) 에 붙임 → OPFS `docs/assets/개요-20261210-210920.png`(161 바이트), 커서에 `![](assets/개요-20261210-210920.png)`, 미리보기에 40×20 그림.
+- 평문 `https://example.com/pic.png` → `![](https://example.com/pic.png)`, 유튜브 주소 → 그대로.
+- 저장 뒤 `F2` 로 `moved/개요.md` → 알림 "그림 1개를 함께 옮김", 그림이 `moved/assets/` 로, 미리보기 그대로. 다시 `docs2/개요.md` 로 → `moved/assets/` 는 지워지고 기록이 두 줄(`docs → moved`, `moved → docs2`).
+- 그림을 손으로 `@가져온폴더/assets/` 로 옮기고 다시 열기 → 미리보기 "그림을 찾지 못했습니다: moved/assets/… — Alt+Enter 로 …", 그 줄에서 `Alt+Enter` → 메뉴 맨 위 "이 그림을 예전 경로에서 가져오기" → "가져옴: @가져온폴더/assets/… → moved/assets/…", 가져온 폴더의 원본은 지워지고 미리보기가 다시 그림을 보였다(②, 주 폴더 ↔ 가져온 폴더).
+- `@가져온폴더` 를 읽기 전용으로 켜고 `가져온 문서.md` 에 붙임 → 알림만, 파일 없음.
+- 팔레트 "클립보드의 그림 붙여넣기" → 내장 브라우저는 `NotAllowedError` — 알림.
+- 콘솔 오류 없음. 만든 파일 · 기록 · 보기 모드 설정은 지웠다.
+
+### 65.2 확인하지 못한 것 (TESTCASES §59)
+
+- 실제 `Ctrl+V`(캡처 도구 · 브라우저의 "이미지 복사" · Excel · Word 의 그림 섞인 클립보드), `navigator.clipboard.read()` 가 되는 경우(설치한 Edge 앱), 실제 폴더에서 복사 + 삭제 · 대소문자만 다른 이름, 큰 폴더의 `findFiles` 속도.
+- 후보가 여럿일 때의 번호 대화상자(단위 테스트는 후보 목록까지), 오른쪽 클릭 메뉴, 분할 미리보기를 연 채 옮길 때 깨진 그림이 다시 불러와지는지(새 경로는 보기 모드가 소스로 열려 보지 못했다 — 가져오기에서 같은 길은 봤다).
+- 알려진 한계: 다른 문서가 같은 그림을 가리키면 함께 옮긴 뒤 그 문서의 링크는 깨진다(그 문서에서 I9 로 가져올 수 있다). 앱 밖에서 옮긴 문서는 기록이 없어 ② 로만 찾는다.
 
 ## 15. 출처
 
