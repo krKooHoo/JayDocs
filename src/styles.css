@@ -598,6 +598,11 @@ button.is-primary { background: var(--accent); color: var(--badge-fg); border-co
 .help-body table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 .help-body td { padding: 2px 6px 2px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
 .help-keys { white-space: nowrap; width: 1%; }
+/* 새로운 것 — 패치 노트 창 (DESIGN §67): 도움말 틀에 한 단으로. 본문은 미리보기와 같은 글꼴 · 간격 */
+.help.is-notes .help-body { columns: 1; outline: none; }
+.notes-body .doc-view { font-size: 13.5px; }
+.notes-body .notes-current { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.notes-body .notes-older { font-size: 13px; color: var(--muted); margin: 14px 0 2px; }
 @media (max-width: 760px) { .help-body { columns: 1; } }
 
 /* ---- 접근성 설정 존중 (DESIGN §37) ---- */

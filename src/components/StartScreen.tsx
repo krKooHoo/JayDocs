@@ -4,26 +4,29 @@ import { guessPath } from '../lib/localPath'
 import { forgetWorkspace, listWorkspaces, queryRoot, requestRoot, setWorkspaceInfo, workspaceFor, workspaceLabel, type StoredRoot, type Workspace } from '../lib/fsa/workspace'
 import { FolderInfoDialog } from './FolderInfoDialog'
 import { UpdateButton } from './UpdateButton'
+import { PatchNotesDialog } from './PatchNotesDialog'
 
 /** 앱 설치 안내 · 버전과 업데이트 */
 function AppFooter() {
   const app = usePwa()
   const [message, setMessage] = useState<string | null>(null)
+  /** 새로운 것 — 패치 노트 창 (DESIGN §67). 작업 공간 밖이라 여기서 띄운다 */
+  const [notes, setNotes] = useState(false)
   return (
     <>
+      {notes && <PatchNotesDialog onClose={() => setNotes(false)} />}
       {app.canInstall && (
         <p className="start-hint">
           앱으로 설치하면 시작 메뉴에서 바로 열 수 있고 폴더 권한도 유지됩니다.{' '}
           <button onClick={() => void app.install()}>앱으로 설치</button>
         </p>
       )}
-      {app.canCheck && (
-        <p className="start-hint start-update">
-          <span>버전 {APP_VERSION}</span>
-          <UpdateButton notify={setMessage} />
-          {message && <span>{message}</span>}
-        </p>
-      )}
+      <p className="start-hint start-update">
+        <span>버전 {APP_VERSION}</span>
+        {app.canCheck && <UpdateButton notify={setMessage} />}
+        <button onClick={() => setNotes(true)} title="이번 버전에서 바뀐 것 — 팔레트 '새로운 것 — 패치 노트' 와 같다">새로운 것</button>
+        {message && <span>{message}</span>}
+      </p>
     </>
   )
 }

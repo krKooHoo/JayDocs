@@ -24,6 +24,8 @@ import { dirOf, loadDtoPrefs, rememberDtoTarget } from './lib/codegen/dtoPrefs'
 import { Workbench, type WorkbenchHandle } from './components/Workbench'
 import { Palette, type PaletteItem } from './components/Palette'
 import { HelpDialog } from './components/HelpDialog'
+import { PatchNotesDialog } from './components/PatchNotesDialog'
+import { announceVersion } from './lib/patchNotes'
 import { KeyHints } from './components/KeyHints'
 import { toggleKeyHints } from './lib/keyHints'
 import { DialogHost } from './components/DialogHost'
@@ -164,6 +166,8 @@ type Overlay =
   | { kind: 'palette' }
   | { kind: 'files' }
   | { kind: 'help' }
+  /** 새로운 것 — 패치 노트 (DESIGN §67) */
+  | { kind: 'notes' }
   /** handle: 파일 트리에 끌어다 놓은 폴더 · 파일, pick: 처음 포커스를 둘 고르기 버튼 (DESIGN §28) */
   | { kind: 'import'; handle?: FileSystemDirectoryHandle | FileSystemFileHandle; pick?: 'folder' | 'file' }
   /** copyPath: 저장하고 이어서 전체 경로를 복사할 앱 경로 (상세 경로가 없어 경로 복사가 여기로 왔을 때) */
@@ -182,7 +186,7 @@ const HEADING_NONE = ' none'
 
 /** 그 창을 여는 명령 — 떠 있는 동안 같은 키를 다시 누르면 닫는다 (DESIGN §24.7 X5) */
 const OVERLAY_COMMAND: Partial<Record<NonNullable<Overlay>['kind'], string>> = {
-  palette: 'palette', files: 'fileSearch', help: 'help', import: 'importFolder', newDoc: 'newFile', context: 'contextMenu', search: 'searchContent',
+  palette: 'palette', files: 'fileSearch', help: 'help', notes: 'patchNotes', import: 'importFolder', newDoc: 'newFile', context: 'contextMenu', search: 'searchContent',
 }
 /** 찾아보는 창(팔레트 · 파일 검색 · 도움말)끼리는 서로의 키로 바로 넘어간다. 입력을 받는 창(가져오기 · 폴더 정보 · 연결 도우미)에서는 안 넘어간다 */
 const LOOKUP_OVERLAYS = new Set(['palette', 'files', 'help', 'search'])
@@ -208,6 +212,11 @@ function Workspace({ layoutId }: { layoutId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [overlay, setOverlay] = useState<Overlay>(null)
   const bench = useRef<WorkbenchHandle>(null)
+  // 업데이트가 적용된 뒤 처음 뜰 때 한 번 — 새 버전을 알리고 패치 노트로 이끈다 (DESIGN §67). 처음 설치 · 같은 버전은 조용히
+  useEffect(() => {
+    const v = announceVersion()
+    if (v) notify(`새 버전으로 업데이트됨 — ${v}`, { key: 'patchNotes', sticky: true, action: { label: '바뀐 것 보기', hint: "팔레트 '새로운 것 — 패치 노트' 와 같다", run: () => setOverlay({ kind: 'notes' }) } })
+  }, [])
   /** 트리에서 마지막으로 고른 폴더 (새 파일·새 폴더 단축키의 기본 위치) — 트리가 고를 때마다 알려 준다 */
   const lastDir = useRef('')
   /** 지금 떠 있는 창 (오버레이) — 지연 콜백이 최신 값을 읽는다 */
@@ -808,6 +817,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
     { id: 'fileSearch', label: '파일 검색', run: () => setOverlay({ kind: 'files' }) },
     { id: 'searchContent', label: '전체 검색 — 파일 내용에서 찾기', run: (arg) => setOverlay({ kind: 'search', query: typeof arg === 'string' ? arg : undefined }) },
     { id: 'help', label: '단축키 도움말', run: () => setOverlay({ kind: 'help' }) },
+    { id: 'patchNotes', label: '새로운 것 — 패치 노트 (이번 버전에서 바뀐 것)', run: () => setOverlay({ kind: 'notes' }) },
     { id: 'toggleKeyHints', label: '단축키 안내 창 켜기 / 끄기', run: toggleKeyHints },
     { id: 'toggleTheme', label: '다크 / 라이트 전환', run: toggleTheme },
     { id: 'newFile', label: '새 파일…', run: () => newFile(lastDir.current) },
@@ -1065,6 +1075,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
         <Palette title={overlay.title} placeholder="거르기…" items={overlay.items} anchor={overlay.anchor} onClose={closeContext} onPick={pickContext} />
       )}
       {overlay?.kind === 'help' && <HelpDialog onClose={closeOverlay} />}
+      {overlay?.kind === 'notes' && <PatchNotesDialog onClose={closeOverlay} />}
       {overlay?.kind === 'import' && <ImportDialog initial={overlay.handle} pick={overlay.pick} onClose={closeOverlay} onImported={(m) => void onImported(m)} />}
       {dropOver && <div className="drop-hint">{dropOver === 'tree' ? '놓으면 가져오기 창이 열립니다 — 원래 자리에서 @별칭 으로 엽니다' : '파일 트리에 놓으면 가져옵니다'}</div>}
       {overlay?.kind === 'rootInfo' && (

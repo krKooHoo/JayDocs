@@ -31,6 +31,8 @@ export interface NoticeOptions {
   items?: string[]
   action?: NoticeAction
   key?: string
+  /** 저절로 사라지지 않는다 — 닫기까지 남는 안내(새 버전 알림, DESIGN §67) */
+  sticky?: boolean
 }
 
 /** 화면에 남는 시간 (ms) */
@@ -67,7 +69,7 @@ export function notify(text: string, opts: NoticeOptions = {}): number {
   if (n.key !== undefined) drop(list.filter((x) => x.key === n.key).map((x) => x.id))
   list = [...list, n]
   if (list.length > NOTICE_MAX) drop(list.slice(0, list.length - NOTICE_MAX).map((x) => x.id))
-  if (n.kind === 'info') {
+  if (n.kind === 'info' && !opts.sticky) {
     timers.set(n.id, setTimeout(() => { timers.delete(n.id); if (drop([n.id])) emit() }, n.action ? NOTICE_ACTION_MS : NOTICE_MS))
   }
   emit()
