@@ -28,7 +28,12 @@ export function setCursorImage(next: Omit<CursorImage, 'missing'> | null) {
   if (current && current.doc === next.doc && current.path === next.path) return
   const mine: CursorImage = { ...next, missing: null }
   current = mine
-  backend().stat(next.path).then(() => false, () => true).then((missing) => { if (current === mine) mine.missing = missing })
+  recheck(mine)
+}
+
+function recheck(c: CursorImage) {
+  c.missing = null
+  backend().stat(c.path).then(() => false, () => true).then((missing) => { if (current === c) c.missing = missing })
 }
 
 /** 가져온 뒤 · 지운 뒤 다시 확인하지 않고 알려 둔다 */
@@ -46,6 +51,7 @@ export function canImportCursorImage(): boolean {
 const listeners = new Set<() => void>()
 
 export function imagesChanged() {
+  if (current) recheck(current) // 커서 줄의 그림이 생겼을 수 있다
   for (const l of listeners) l()
 }
 

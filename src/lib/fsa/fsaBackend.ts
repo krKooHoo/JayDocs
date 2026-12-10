@@ -625,7 +625,9 @@ export class FsaBackend implements Backend {
       const walk = async (dir: Dir, rel: string) => {
         try {
           for await (const [n, h] of dir.entries()) {
-            if (n.startsWith('.') || ignore.has(n) || --budget < 0) continue
+            if (budget < 0) return // 한도를 넘으면 더 읽지 않는다 (남은 항목을 끝까지 돌지 않게)
+            if (n.startsWith('.') || ignore.has(n)) continue
+            budget--
             const inner = rel ? `${rel}/${n}` : n
             if (h.kind === 'directory') await walk(h as Dir, inner)
             else if (n.toLowerCase() === want) out.push(joinRootPath(root.alias, inner))

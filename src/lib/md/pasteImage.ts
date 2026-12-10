@@ -1,5 +1,6 @@
-import type { Extension } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import { syntaxTree } from '@codemirror/language'
+import type { EditorState, Extension } from '@codemirror/state'
+import { EditorView, ViewPlugin } from '@codemirror/view'
 import { backend } from '../backend'
 import { splitRootPath } from '../roots.mjs'
 import { notify, notifyError } from '../notices'
@@ -14,6 +15,8 @@ import { imagesChanged } from './imageState'
  *   커서에 `![](assets/…)` 를 넣는다. 여러 장이면 줄마다. 같은 이름이 있으면 `-2`, `-3` …
  * - 글이 함께 있으면 글을 붙인다 — Excel · Word 는 복사한 칸 · 글의 그림을 같이 넣는다(그때 그림을 저장하면 안 된다).
  * - 붙이는 글이 그림 URL 하나(`.png .jpg .jpeg .gif .webp .svg` 로 끝나는 http(s))면 `![](url)`. 그 밖의 글 · URL 은 그대로.
+ *   링크 · 그림의 괄호 안(`[글](|` 포함) · 인라인 코드 · 코드 블록 · HTML 블록 안에서는 바꾸지 않는다 — 주소 그대로가 맞는 자리다.
+ * - 그림 저장이 끝난 뒤 링크는 **붙여넣기 때의 자리**(그 뒤 편집으로 밀린 만큼 옮겨서)에 들어간다 — 저장 중에 고른 글을 덮어쓰지 않는다.
  * - 읽기 전용 · 파일 하나만 가져온 곳은 알리고 붙이지 않는다. 하이브리드 표 칸(textarea)은 제 붙여넣기를 쓴다.
  */
 
@@ -56,6 +59,22 @@ export function imageMarkdown(href: string): string {
   return /[\s()]/.test(href) ? `![](<${href}>)` : `![](${href})`
 }
 
+/** 이 안에서는 그림 URL 을 `![](…)` 로 바꾸지 않는다 — 주소가 그대로 들어가야 하는 자리 */
+const RAW_URL_NODES = new Set(['Link', 'Image', 'URL', 'LinkTitle', 'InlineCode', 'FencedCode', 'CodeBlock', 'CodeText', 'HTMLBlock', 'HTMLTag', 'Autolink'])
+
+/**
+ * 커서 자리가 그림 URL 을 그대로 두어야 하는 곳인가 — 링크 · 그림 · 코드 안, 또는 바로 앞이 `](` · `](<` (아직 닫히지 않은 링크의 주소 자리,
+ * 파서는 `)` 가 올 때까지 Link 로 보지 않는다). 그림 URL 붙여넣기(I6)가 `[글](![](url)` 을 만들지 않게
+ */
+export function urlStaysRaw(state: EditorState): boolean {
+  const { from, to } = state.selection.main
+  const before = state.doc.sliceString(state.doc.lineAt(from).from, from)
+  if (/\]\(\s*<?\s*$/.test(before)) return true
+  for (let n = syntaxTree(state).resolveInner(from, -1); n; n = n.parent!) if (RAW_URL_NODES.has(n.name)) return true
+  if (to !== from) for (let n = syntaxTree(state).resolveInner(to, 1); n; n = n.parent!) if (RAW_URL_NODES.has(n.name)) return true
+  return false
+}
+
 /** 붙이는 글이 그림 URL 하나면 그 URL. 앞뒤 빈칸은 무시하고, 안에 빈칸 · 줄바꿈이 있으면 아니다 */
 export function imageUrlOf(text: string): string | null {
   const t = text.trim()
@@ -81,10 +100,40 @@ async function exists(path: string) {
   }
 }
 
-/** 그림들을 `assets/` 에 저장하고 커서에 링크를 넣는다 */
+/**
+ * 저장이 끝나기를 기다리는 동안 붙여넣은 자리(선택 범위)를 편집에 맞춰 옮겨 둔다 — 링크는 그 자리에 들어간다.
+ * `pasteImageExtension` 의 `spotTracker` 가 문서가 바뀔 때마다 옮긴다. 확장이 없는 편집기(시험)는 처음 자리 그대로
+ */
+interface Spot { from: number; to: number }
+const pendingSpots = new WeakMap<EditorView, Set<Spot>>()
+const spotTracker = ViewPlugin.define(() => ({
+  update(u) {
+    if (!u.docChanged) return
+    const spots = pendingSpots.get(u.view)
+    if (!spots) return
+    for (const s of spots) {
+      s.from = u.changes.mapPos(s.from, 1)
+      s.to = Math.max(s.from, u.changes.mapPos(s.to, 1))
+    }
+  },
+}))
+
+/** 그림들을 `assets/` 에 저장하고 붙여넣은 자리에 링크를 넣는다 */
 export async function saveImages(view: EditorView, docPath: string, files: readonly Blob[]) {
   const why = targetProblem(view, docPath)
   if (why) { notify(why, { key: KEY }); return }
+  const spot: Spot = { from: view.state.selection.main.from, to: view.state.selection.main.to }
+  let spots = pendingSpots.get(view)
+  if (!spots) pendingSpots.set(view, (spots = new Set()))
+  spots.add(spot)
+  try {
+    await saveImagesAt(view, docPath, files, spot)
+  } finally {
+    spots.delete(spot)
+  }
+}
+
+async function saveImagesAt(view: EditorView, docPath: string, files: readonly Blob[], spot: Spot) {
   const stem = docStem(docPath)
   const stamp = timeStamp(new Date())
   const dir = joinPath(dirOf(docPath), ASSETS_DIR)
@@ -106,7 +155,11 @@ export async function saveImages(view: EditorView, docPath: string, files: reado
   if (!links.length) return
   imagesChanged()
   if (!view.dom.isConnected || view.state.readOnly) { notify(`그림을 저장했지만 편집기가 닫혀 링크를 넣지 못했습니다`, { key: KEY, items: saved }); return }
-  view.dispatch(view.state.replaceSelection(links.join('\n')), { userEvent: 'input.paste', scrollIntoView: true })
+  const insert = links.join('\n')
+  const len = view.state.doc.length
+  const from = Math.min(spot.from, len)
+  const to = Math.min(Math.max(spot.to, from), len)
+  view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, userEvent: 'input.paste', scrollIntoView: true })
   notify(saved.length === 1 ? `그림을 저장함: ${saved[0]}` : `그림 ${saved.length}개를 저장함`, { key: KEY, items: saved.length > 1 ? saved : undefined })
 }
 
@@ -131,7 +184,7 @@ function onPaste(e: ClipboardEvent, view: EditorView, docPath: string): boolean 
     return true
   }
   const url = imageUrlOf(dt.getData('text/plain'))
-  if (!url || view.state.readOnly) return false
+  if (!url || view.state.readOnly || urlStaysRaw(view.state)) return false
   e.preventDefault()
   view.dispatch(view.state.replaceSelection(imageMarkdown(url)), { userEvent: 'input.paste', scrollIntoView: true })
   return true
@@ -171,5 +224,5 @@ export function runImageCommand(id: 'editorPasteImage' | 'editorImageFromOld', v
 
 /** `.md` 편집기에 붙는 확장 — cm.ts 의 baseExtensions 가 한 줄로 넣는다 */
 export function pasteImageExtension(docPath: string): Extension {
-  return [EditorView.domEventHandlers({ paste: (e, view) => onPaste(e, view, docPath) }), imageCursorWatch(docPath)]
+  return [EditorView.domEventHandlers({ paste: (e, view) => onPaste(e, view, docPath) }), spotTracker, imageCursorWatch(docPath)]
 }

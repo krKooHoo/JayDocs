@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { Compartment, Facet, type Extension } from '@codemirror/state'
 import { EditorView, ViewPlugin, runScopeHandlers } from '@codemirror/view'
+import { notifyError } from './notices'
 
 /**
  * Vim 모드 (DESIGN §62) — 모든 CodeMirror 편집기(.md 소스 · 하이브리드 · 분할, .txt, .json)에 `@replit/codemirror-vim` 을 켠다.
@@ -47,10 +48,16 @@ export function loadVim(): Promise<Extension> {
 }
 
 /** 지금 편집기에 넣을 것 — 켜져 있고 불러왔으면 Vim, 아니면 없음. 켜져 있는데 아직이면 불러오기 시작하고, 다 되면 구독자에게 알린다 */
+let loadWarned = false
 export function vimExtension(): Extension {
   if (!vimOn()) return []
   if (loaded) return loaded
-  loadVim().then(() => { if (vimOn()) emit() }, () => { /* 켤 때(toggleVim) 알린다. 여기서는 Vim 없이 연다 */ })
+  loadVim().then(() => { if (vimOn()) emit() }, () => {
+    // 켜진 채 시작했는데 불러오지 못했다(오프라인 · 캐시에 없음) — 편집기는 Vim 없이 열린다. 한 번만 알린다
+    if (loadWarned) return
+    loadWarned = true
+    notifyError('Vim 모드를 불러오지 못했습니다 — 편집기는 보통 키로 열립니다. 네트워크를 확인하고 팔레트에서 다시 켜세요', { key: 'vim' })
+  })
   return []
 }
 
@@ -59,6 +66,8 @@ export function vimExtension(): Extension {
  * 돌려주는 값은 새 상태.
  */
 export async function toggleVim(): Promise<boolean> {
+  // 불러오는 중이면 끝나기를 기다린 뒤 판단한다 — 두 번 누르면 켜고 끈 것이 된다
+  if (loading) await loading.catch(() => {})
   const next = !vimOn()
   if (next) await loadVim()
   on = next

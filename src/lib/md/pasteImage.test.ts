@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { EditorState, type TransactionSpec } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
+import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
+import { ensureSyntaxTree } from '@codemirror/language'
 import { setBackend } from '../backend'
 import { FakeDir, asDir, asFile } from '../fsa/fake'
 import { FsaBackend } from '../fsa/fsaBackend'
 import type { Workspace } from '../fsa/workspace'
 import { dismissAllNotices, noticeList } from '../notices'
-import { clipboardImages, docStem, freeImageName, imageFileName, imageMarkdown, imageUrlOf, saveImages, timeStamp } from './pasteImage'
+import { clipboardImages, docStem, freeImageName, imageFileName, imageMarkdown, imageUrlOf, saveImages, timeStamp, urlStaysRaw } from './pasteImage'
 
 describe('이름 규칙', () => {
   it('yyyyMMdd-HHmmss (이 컴퓨터 시각)', () => {
@@ -51,6 +53,27 @@ describe('그림 URL 판정 (I5)', () => {
   ])('%s → 그대로', (text) => {
     expect(imageUrlOf(text)).toBeNull()
   })
+})
+
+describe('그림 URL 을 그대로 둘 자리 (코드 리뷰 2026-12-10)', () => {
+  const at = (text: string) => {
+    const pos = text.indexOf('|')
+    const doc = text.slice(0, pos) + text.slice(pos + 1)
+    const st = EditorState.create({ doc, selection: { anchor: pos }, extensions: [markdown({ base: markdownLanguage })] })
+    ensureSyntaxTree(st, doc.length, 1000)
+    return st
+  }
+  it.each([
+    '[로고](|',
+    '[로고](<|',
+    '[로고](|)',
+    '![](|)',
+    '[로고](https://x.org|)',
+    '`코드 |`',
+    '```\n|\n```',
+    '<div>|</div>',
+  ])('%s → 그대로', (t) => expect(urlStaysRaw(at(t))).toBe(true))
+  it.each(['본문 |', '|', '# 제목\n\n|\n', '- 항목 |', '[로고](a) |'])('%s → 바꾼다', (t) => expect(urlStaysRaw(at(t))).toBe(false))
 })
 
 /** DataTransfer 대신 — 쓰는 부분만 */
