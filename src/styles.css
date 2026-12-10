@@ -348,6 +348,14 @@ button.tree-search {
 .preview-body img { max-width: 100%; }
 .preview-body hr { border: 0; border-top: 1px solid var(--border); margin: 1.4em 0; }
 .preview-body input[type="checkbox"] { margin-right: 6px; }
+/* 분할 보기에서 편집 중인 블록 (DESIGN §66) — 왼쪽 띠 + 옅은 배경. 자리 · 크기는 그대로(그림자 둘: 왼쪽으로 늘린 배경, 그 바깥의 띠).
+   배경은 background-image 로 겹친다 — 코드 블록 · 표 머리글의 바탕색을 지우지 않는다 */
+.preview-body > .md-cursor-block {
+  --cursor-tint: color-mix(in srgb, var(--accent) 7%, transparent);
+  background-image: linear-gradient(var(--cursor-tint), var(--cursor-tint));
+  box-shadow: -8px 0 0 var(--cursor-tint), -11px 0 0 var(--accent);
+}
+:root[data-theme='dark'] .preview-body > .md-cursor-block { --cursor-tint: color-mix(in srgb, var(--accent) 12%, transparent); }
 .mermaid-box { margin: 0.8em 0; overflow: auto; }
 .mermaid-box svg { max-width: 100%; height: auto; }
 .mermaid-box.is-loading { color: var(--muted); font-size: 13px; }

@@ -25,6 +25,7 @@ import { confirmConvertToUtf8, reopenAs } from './ReadOnlyBanner'
 import { REOPEN_ENCODINGS } from '../lib/encodings'
 import { invisiblesOn, toggleInvisibles, useInvisibles } from '../lib/invisibles'
 import { scrollSyncOn, toggleScrollSync, useScrollSync } from '../lib/md/scrollSync'
+import { cursorMarkOn, toggleCursorMark, useCursorMark } from '../lib/md/cursorMark'
 import { EditorView } from '@codemirror/view'
 import { revertTextInView } from '../lib/revert'
 import { PANE_COMMANDS, type PaneScope } from '../lib/paneCommands'
@@ -618,6 +619,7 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
   const summaryKeys = useSummaryKeys()
   const invOn = useInvisibles()
   const syncOn = useScrollSync()
+  const markOn = useCursorMark()
   const tabsOn = useTransientTabs()
   useEffect(() => registerCommands([
     ...SUMMARY_KEYS.map((k) => ({
@@ -635,6 +637,8 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
     { id: 'toggleInvisibles', label: `보이지 않는 문자 ${invisiblesOn() ? '숨기기' : '보이기'} (공백 · · 탭 → · 줄 끝 ↵, 표는 셀 앞뒤 공백)`, run: () => { const on = toggleInvisibles(); notify(on ? '보이지 않는 문자를 보입니다 — 공백 · · 탭 → · 줄 끝 ↵' : '보이지 않는 문자를 숨깁니다', { key: 'invisibles' }) } },
     // 분할 보기 스크롤 맞추기 (DESIGN §56) — 앱 전체에 하나, 기본 켜짐
     { id: 'splitScrollSync', label: `분할 보기: 스크롤 맞추기 ${scrollSyncOn() ? '끄기' : '켜기'} (마크다운 분할 모드에서 소스 ↔ 미리보기)`, run: () => { const on = toggleScrollSync(); notify(on ? '분할 보기에서 소스와 미리보기의 스크롤을 맞춥니다' : '분할 보기에서 소스와 미리보기를 따로 스크롤합니다', { key: 'scrollSync' }) } },
+    // 분할 보기에서 편집 중인 블록 표시 (DESIGN §66) — 앱 전체에 하나, 기본 켜짐
+    { id: 'splitCursorMark', label: `분할 보기: 편집 위치 표시 ${cursorMarkOn() ? '끄기' : '켜기'} (마크다운 분할 모드에서 커서가 든 블록을 미리보기에 표시)`, run: () => { const on = toggleCursorMark(); notify(on ? '분할 보기에서 커서가 든 블록을 미리보기에 표시합니다' : '분할 보기에서 편집 위치를 표시하지 않습니다', { key: 'cursorMark' }) } },
     // 임시 탭 (DESIGN §58) — 고정 · 켜고 끄기(끄면 지금의 임시 탭도 모두 고정)
     {
       id: 'keepTab',
@@ -658,7 +662,7 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
       run: () => { const path = activePath(); if (path) void reopenAs(path, c.id) },
       enabled: () => { const path = activePath(); const d = path ? store.get(path) : undefined; return !!d && d.status === 'ready' && d.encoding !== 'utf-8' && d.encoding !== c.id && !store.isDirty(path!) },
     })),
-  ]), [summaryKeys, activePath, activeTab, pinTabs, invOn, syncOn, tabsOn])
+  ]), [summaryKeys, activePath, activeTab, pinTabs, invOn, syncOn, markOn, tabsOn])
 
   // 창 막대 단추의 팔레트 명령 (DESIGN §36) — 활성 탭의 창 하나에만 보낸다. 충돌 배너의 두 선택도 팔레트에
   useEffect(() => {

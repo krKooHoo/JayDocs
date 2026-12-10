@@ -11,6 +11,7 @@ import { foldAllSections, foldSectionAtCursor, foldedKeys, hasFoldEffects, loadF
 import { runSectionAction, type SectionAction } from '../lib/md/sections'
 import { invisiblesExtension, invisiblesOn, onInvisibles } from '../lib/invisibles'
 import { attachScrollSync, useScrollSync } from '../lib/md/scrollSync'
+import { attachCursorMark, useCursorMark } from '../lib/md/cursorMark'
 import { isSkimPath, useSkimPanelState } from '../lib/skim/panel'
 import { fileTypeOf } from '../lib/filetypes.mjs'
 import { formatJson, jsonError } from '../lib/jsonText'
@@ -292,6 +293,15 @@ export function MarkdownPane({ path, onSplit }: { path: string; onSplit: () => v
     if (!syncShown || !view || !preview) return
     return attachScrollSync(view, preview)
   }, [syncShown, skimView])
+  // 분할 보기에서 편집 중인 블록 표시 (DESIGN §66): 스크롤 맞추기와 따로 — 꺼져 있어도 표시한다
+  const markOn = useCursorMark()
+  const markShown = isMd && mode === 'split' && markOn && ready
+  useEffect(() => {
+    const view = skimView
+    const preview = bodyRef.current?.querySelector<HTMLElement>(':scope > .preview')
+    if (!markShown || !view || !preview) return
+    return attachCursorMark(view, preview)
+  }, [markShown, skimView])
 
   // 목차 띠 (DESIGN §29): 마크다운 · 하이브리드 모드에서만, 켜져 있을 때
   const outlineOn = useOutlineOn()
@@ -404,8 +414,8 @@ export function MarkdownPane({ path, onSplit }: { path: string; onSplit: () => v
         {/* key 는 형제끼리 달라야 한다 — 목차 · 훑어보기가 같은 key(path)면 모드를 바꿀 때마다 목차가 지워지지 않고 쌓였다 */}
         {outlineShown && <OutlinePanel key={'outline:' + path} view={skimView} ping={outlinePing} focusRef={outlineFocus} />}
         <div className="editor-host" ref={host} style={{ display: mode === 'preview' ? 'none' : undefined }} />
-        {/* lines: 미리보기의 스크롤 위치를 줄로 바꾸는 데 쓴다 — 미리보기 전용 모드의 훑어보기 패널, 분할 모드의 스크롤 맞추기. 그때만 찍는다 */}
-        {(mode === 'split' || mode === 'preview') && ready && <PreviewPane path={path} lines={(mode === 'preview' && skimShown) || syncShown} />}
+        {/* lines: 미리보기의 위치를 줄로 바꾸는 데 쓴다 — 미리보기 전용 모드의 훑어보기 패널, 분할 모드의 스크롤 맞추기 · 편집 위치 표시(§66). 분할 모드면 늘 찍는다 */}
+        {(mode === 'split' || mode === 'preview') && ready && <PreviewPane path={path} lines={mode === 'split' || (mode === 'preview' && skimShown)} />}
         {skimShown && <SkimPanel key={'skim:' + path} path={path} mode={mode} view={skimView} ping={skimPing} body={bodyRef} />}
       </div>
       <DocStatus path={path} />
