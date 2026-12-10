@@ -1,5 +1,5 @@
 /**
- * 폴더 훑어보기 격자의 순수 계산 (PLAN-skim Phase E · SK12). DOM 을 만지지 않는다 — 재는 것은 `QuickLookFolder` 가 한다.
+ * 폴더 훑어보기 격자의 순수 계산 (DESIGN §25 Phase E · SK12). DOM 을 만지지 않는다 — 재는 것은 `QuickLookFolder` 가 한다.
  */
 
 /** 카드의 가장 작은 너비(px) — 창 너비에 맞춰 열 수가 정해진다 */

@@ -3,7 +3,7 @@ import { LINE_ATTR } from '../md/sourceLines'
 import { buildLineMap, type LineBlock, type LineMap } from './lineMap'
 
 /**
- * 편집기 · 미리보기의 스크롤 위치 ↔ 원문 줄 (DOM 을 잰다). 훑어보기 패널(PLAN-skim SK7)과
+ * 편집기 · 미리보기의 스크롤 위치 ↔ 원문 줄 (DOM 을 잰다). 훑어보기 패널(DESIGN §25 SK7)과
  * 분할 보기 스크롤 맞추기(DESIGN §56)가 같이 쓴다. 계산은 `lineMap.ts`.
  */
 

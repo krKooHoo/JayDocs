@@ -166,7 +166,7 @@ type Overlay =
   | { kind: 'import'; handle?: FileSystemDirectoryHandle | FileSystemFileHandle; pick?: 'folder' | 'file' }
   /** copyPath: 저장하고 이어서 전체 경로를 복사할 앱 경로 (상세 경로가 없어 경로 복사가 여기로 왔을 때) */
   | { kind: 'rootInfo'; root: RootDetail; guess: string; copyPath?: string }
-  /** 새 문서 창 (PLAN-skim SK8). dir: 트리에서 고른 폴더 */
+  /** 새 문서 창 (DESIGN §25 SK8). dir: 트리에서 고른 폴더 */
   | { kind: 'newDoc'; dir: string }
   /** 맥락 메뉴 (DESIGN §40) — 연 때 계산한 자리의 명령 */
   | { kind: 'context'; title: string; items: PaletteItem[]; anchor: SpotAnchor }
@@ -309,7 +309,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
     return `읽기 전용으로 가져온 폴더(@${alias})에서는 ${what} 수 없습니다. 고치려면 트리에서 그 폴더를 오른쪽 클릭 → 읽기 전용 끄기`
   }
 
-  /** 새 문서 창을 연다 (PLAN-skim SK8). 이름 검사 · 만들기는 창의 Enter 에서 `createDoc` 이 한다 */
+  /** 새 문서 창을 연다 (DESIGN §25 SK8). 이름 검사 · 만들기는 창의 Enter 에서 `createDoc` 이 한다 */
   const newFile = useCallback((dir: string) => {
     if (blockedReadOnly(dir, '파일을 만들')) return
     setOverlay({ kind: 'newDoc', dir })
@@ -321,7 +321,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
     if (problem) return problem
     let text = choice.body ?? ''
     if (choice.path) {
-      // 내 템플릿은 읽은 글을 그대로 쓴다 — UTF-8 파일은 BOM · 줄바꿈까지 바이트가 같다 (PLAN-skim §5)
+      // 내 템플릿은 읽은 글을 그대로 쓴다 — UTF-8 파일은 BOM · 줄바꿈까지 바이트가 같다 (DESIGN §25 SK9)
       try {
         const f = await backend().read(choice.path)
         if ((f.encoding ?? 'utf-8') !== 'utf-8') return `UTF-8 이 아닌 템플릿은 쓸 수 없습니다: ${choice.path}`
@@ -360,7 +360,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
     return null
   }, [refreshTree])
 
-  /** 지금 문서(저장 전 편집 포함)를 주 폴더의 `_templates/` 에 쓴다 (PLAN-skim SK10). 겹치면 덮어쓰지 않는다 */
+  /** 지금 문서(저장 전 편집 포함)를 주 폴더의 `_templates/` 에 쓴다 (DESIGN §25 SK10). 겹치면 덮어쓰지 않는다 */
   const saveAsTemplate = useCallback(async () => {
     const src = bench.current?.activePath()
     if (!src) return

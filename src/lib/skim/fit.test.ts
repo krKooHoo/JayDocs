@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_ZOOM, PAGE_HEIGHT, PAGE_RATIO, PAGE_WIDTH, firstZoom, refineZoom, thumbLayout } from './fit'
 
-describe('틀 썸네일 배율 (PLAN-skim SK3)', () => {
+describe('틀 썸네일 배율 (DESIGN §25 SK3)', () => {
   it('종이는 세로 A4 비율', () => {
     expect(PAGE_WIDTH).toBe(794)
     expect(PAGE_HEIGHT).toBe(Math.round(794 * 1.414))

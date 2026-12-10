@@ -5,7 +5,7 @@ import { store, useDocVersion } from '../../store/documents'
 import { SkimReader, type SkimFile } from './reader'
 
 /**
- * 훑어보기의 글 읽기 (PLAN-skim SK4).
+ * 훑어보기의 글 읽기 (DESIGN §25 SK4).
  *
  *   const { status, text, error } = useSkimText(path)
  *

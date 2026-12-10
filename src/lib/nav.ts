@@ -64,7 +64,7 @@ export function onTreeCursor(l: TreeCursorListener): () => void {
   return () => { treeCursorListeners.delete(l) }
 }
 
-// ---- 훑어보기 창 (PLAN-skim Phase D). 창의 열림은 트리 안의 state 라 팔레트 명령은 이 길로 보낸다
+// ---- 훑어보기 창 (DESIGN §25 Phase D). 창의 열림은 트리 안의 state 라 팔레트 명령은 이 길로 보낸다
 /** item: 트리 커서의 항목 (Phase D) · folder: 트리에서 고른 폴더의 격자, 포커스는 첫 카드 (Phase E) */
 export type QuickLookMode = 'item' | 'folder'
 const quickLookListeners = new Set<(mode: QuickLookMode) => void>()

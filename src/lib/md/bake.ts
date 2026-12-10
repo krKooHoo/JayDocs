@@ -171,7 +171,7 @@ export interface StrippedText {
 }
 
 /**
- * `stripBaked` 와 같은 글을 돌려주면서, 그 글의 줄이 원문의 몇 번째 줄인지도 같이 준다 (PLAN-skim SK5).
+ * `stripBaked` 와 같은 글을 돌려주면서, 그 글의 줄이 원문의 몇 번째 줄인지도 같이 준다 (DESIGN §25 SK5).
  * 미리보기 · 훑어보기는 걷어 낸 글을 그리므로, 그린 조각의 줄 번호를 편집기(원문)의 줄로 되돌릴 때 쓴다.
  */
 export function stripBakedWithLines(text: string): StrippedText {

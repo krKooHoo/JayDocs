@@ -10,7 +10,7 @@ import { DocView } from './DocView'
 import './SkimPanel.css'
 
 /**
- * 훑어보기 패널 (PLAN-skim Phase C · SK5 ~ SK7). md · txt 편집 중 `.md-body` 오른쪽에 붙는 띠.
+ * 훑어보기 패널 (DESIGN §25 Phase C · SK5 ~ SK7). md · txt 편집 중 `.md-body` 오른쪽에 붙는 띠.
  *
  * 문서 전체를 종이 너비(794px)로 그려 패널 너비에 맞게 줄인 긴 한 장이다. 패널 안에서 스크롤한다.
  * - 누르면 그 조각의 원문 줄로 편집기 커서를 옮긴다 (포커스는 편집기).

@@ -86,7 +86,7 @@ export function FileTree(p: Props) {
   /** 키보드 커서 (경로) */
   const [cursor, setCursor] = useState<string | null>(null)
   const body = useRef<HTMLDivElement>(null)
-  /** 훑어보기 창 (PLAN-skim Phase D) — 커서의 항목을 열지 않고 트리 오른쪽에 크게. 포커스는 트리에 남는다 */
+  /** 훑어보기 창 (DESIGN §25 Phase D) — 커서의 항목을 열지 않고 트리 오른쪽에 크게. 포커스는 트리에 남는다 */
   const [quickLook, setQuickLook] = useState(false)
   const quickLookBox = useRef<QuickLookHandle>(null)
   /** 창이 붙는 자리 (트리 전체) */
@@ -318,7 +318,7 @@ export function FileTree(p: Props) {
     else { p.onOpen(e.path); setSelectedDir(parentOf(e.path)) }
   }
 
-  // ---- 폴더 훑어보기 (PLAN-skim Phase E). 격자는 트리 커서의 폴더(또는 루트)를 보여 준다
+  // ---- 폴더 훑어보기 (DESIGN §25 Phase E). 격자는 트리 커서의 폴더(또는 루트)를 보여 준다
   /** 주 폴더 루트 — 트리 맨 위 단계(가져온 폴더 `@별칭` 포함)를 바로 아래 항목으로 */
   const rootEntry = useMemo<TreeEntry>(() => ({ type: 'dir', name: '(루트)', path: '', children: p.entries }), [p.entries])
   const lookEntry = lookRoot ? rootEntry : cursorRow?.entry ?? null
@@ -511,7 +511,7 @@ export function FileTree(p: Props) {
         }
         if (cursorRow) activate(cursorRow)
         return
-      // 훑어보기 창 열기 · 닫기 (PLAN-skim SK11). 누르고 있어도 한 번만
+      // 훑어보기 창 열기 · 닫기 (DESIGN §25 SK11). 누르고 있어도 한 번만
       case ' ':
         if (!plain) return
         e.preventDefault()

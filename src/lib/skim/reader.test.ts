@@ -44,7 +44,7 @@ function fakeIo(files: Record<string, { text: string; mtime: number } | Error>) 
 
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
-describe('SkimReader — 경로 + 수정 시각 캐시 (PLAN-skim SK4)', () => {
+describe('SkimReader — 경로 + 수정 시각 캐시 (DESIGN §25 SK4)', () => {
   it('처음에는 읽고, 수정 시각이 그대로면 다시 읽지 않는다', async () => {
     const f = fakeIo({ 'a.md': { text: '\ufeff# a\r\n', mtime: 10 } })
     const r = new SkimReader(f.io)

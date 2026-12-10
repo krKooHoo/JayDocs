@@ -93,7 +93,7 @@ describe('bake', () => {
   })
 })
 
-describe('걷어 낸 글의 줄 → 원문 줄 (PLAN-skim SK5)', () => {
+describe('걷어 낸 글의 줄 → 원문 줄 (DESIGN §25 SK5)', () => {
   const BAKED = '<!-- tsv-view:baked -->\n| a |\n| - |\n<!-- /tsv-view -->'
   /** 지도가 맞는지: 걷어 낸 글의 줄마다, 가리키는 원문 줄이 그 줄로 시작해야 한다 */
   const check = (src: string) => {

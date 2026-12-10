@@ -277,7 +277,7 @@ export function MarkdownPane({ path, onSplit }: { path: string; onSplit: () => v
   const dirty = store.isDirty(path)
   const bakeErrors = d?.kind === 'text' ? d.bakeErrors : []
 
-  // 훑어보기 패널 (PLAN-skim SK6): md · txt 에만, 켜져 있고 문서 창이 하나일 때만 보인다
+  // 훑어보기 패널 (DESIGN §25 SK6): md · txt 에만, 켜져 있고 문서 창이 하나일 때만 보인다
   const skimmable = isSkimPath(path)
   const skimOn = useSkimPanelState().on
   const paneCount = useDocPaneCount()

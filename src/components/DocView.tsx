@@ -9,7 +9,7 @@ import { parseTable } from '../lib/tsv/table'
 import { REMARK_PLUGINS, mdComponents, type MdWeight } from './PreviewPane'
 
 /**
- * 훑어보기의 공통 렌더러 (PLAN-skim Phase A · SK1~SK5). 읽기 전용이다.
+ * 훑어보기의 공통 렌더러 (DESIGN §25 Phase A · SK1~SK5). 읽기 전용이다.
  *
  * - `DocView`     경로 + 글 → 형식별 렌더 (md · 표 · 평문)
  * - `DocFileView` 경로만 → 읽어서(`useSkimText`) `DocView`, 못 읽으면 이유 상자

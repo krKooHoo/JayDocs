@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { fileTypeOf } from '../filetypes.mjs'
 
 /**
- * 훑어보기 패널의 켬 · 끔과 너비 (PLAN-skim SK6). 앱 전체에 하나씩이고 localStorage 에 남긴다.
+ * 훑어보기 패널의 켬 · 끔과 너비 (DESIGN §25 SK6). 앱 전체에 하나씩이고 localStorage 에 남긴다.
  * 문서 창마다 따로가 아니다 — 한 창에서 켜면 모든 md · txt 창에 켜진다(보이는 것은 문서 창이 하나일 때만).
  */
 export const SKIM_WIDTH_MIN = 120

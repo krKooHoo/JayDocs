@@ -8,7 +8,7 @@ import { blankTemplateFor, fileNameOf, newDocPath, newFolderPath, stripTypedExt,
 import './NewDocDialog.css'
 
 /**
- * 새 문서 창 (PLAN-skim SK8 · SK10). `Ctrl+Alt+N` · 트리의 ＋파일 · 빈 화면 안내의 "새 파일" 이 연다.
+ * 새 문서 창 (DESIGN §25 SK8 · SK10). `Ctrl+Alt+N` · 트리의 ＋파일 · 빈 화면 안내의 "새 파일" 이 연다.
  *
  * 세 줄: 빈 문서 · 예시(렌더된 썸네일) · 내 템플릿(주 폴더의 `_templates/`, 있을 때만).
  * 포커스는 늘 이름 칸에 있다 — `↑` `↓` 로 템플릿을 옮기고(줄을 넘어 이어진다) `Enter` 로 만든다, `Esc` 로 닫는다.

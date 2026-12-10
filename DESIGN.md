@@ -1,8 +1,8 @@
 # JayDocs — Markdown + TSV 결합 편집기 설계
 
-작성 2026-10-11 · 상태 **설계 확정 (같은 날 피드백 반영, §13)** · 2026-10-21 폴더 가져오기·형식 확장 추가(§18) · 위치 독립 리포 `JayDocs` (2026-10-25 `JayTools/JayDocs/` 에서 기록째 분리) · 2026-10-31 브라우저 앱 전환(§20)
+작성 2026-10-11 · 2026-10-31 브라우저 앱 전환(§20) · 위치 독립 리포 `JayDocs`(2026-10-25 분리)
 
-> **절 안내**: 번호는 다른 문서의 `§n` 참조 때문에 바꾸지 않았다. **§15(출처)는 맨 끝(§25 뒤)** 에 있다. 현재 구조는 §20 이후가 우선한다 — §20 브라우저 앱 전환 · §21 폴더 별칭 · 탐색기 · §22 업데이트 확인(U8~U10 증분 업데이트) · §23 하이브리드 표 칸 편집 · §24 최적화 · 키보드 흐름 · §25 훑어보기. 2026-10-31 전환으로 없어진 절은 맨 위에 "폐기 — §20 참조" 가 달려 있다(내용은 지우지 않았다).
+> **절 안내**: 번호는 다른 문서의 `§n` 참조 때문에 바꾸지 않았다. **§15(출처)는 맨 끝**에 있다. 현재 구조는 §20 이후가 우선한다. 2026-10-31 전환으로 없어진 절(사이드카 · git)은 2026-12-10 에 내용을 지우고 번호와 한 줄만 남겼다.
 >
 > 이름: **JayDocs** — "Jay의 문서". Notion·Asana·Google Sheets를 오가던 기획 문서와 데이터를 한곳(git)에 모으는 Jay 전용 Docs라는 뜻.
 > 폴더명도 `JayDocs`(리포의 `TeamBuilder`·`MemoryBoard`처럼 PascalCase).
@@ -11,21 +11,9 @@
 
 ## 0. 결론
 
-> **2026-10-31 전환**: 사이드카와 git 기능을 없애고 브라우저 앱(PWA + File System Access)으로 바꿨다 — §20. 아래 §0 · §3.4 · §4 · §9 · §10 은 전환 전 기록이다.
+**스택**: Vite + React 18 + TypeScript SPA, CodeMirror 6(마크다운), 자체 DOM 그리드(TSV · CSV), flexlayout-react(탭 · 분할), react-markdown + mermaid(동적 로드). 서버 없음 — PWA 가 File System Access API 로 로컬 폴더를 직접 읽고 쓴다(§20). 배포는 `main` push → GitHub Pages.
 
-**구현 가능하다.** "Markdown(+Mermaid)과 TSV를 나란히 놓고 편집, 가볍게, git 기반"을 전부 만족하는 기성품은 없다
-(기능상 유일하게 다 되는 것은 VS Code + 확장 조합인데 무게가 Obsidian급이다). 필요한 부품은 전부 MIT로 있고,
-빠진 부품(TSV 그리드·결합 문법)은 작게 직접 만드는 편이 라이브러리를 고치는 것보다 싸다.
-
-추천 스택 한 줄:
-
-> **Node 사이드카(`node:http`, 의존성 0, 127.0.0.1) + Vite/React 18/TS SPA + CodeMirror 6(마크다운)
-> + 자체 DOM 그리드(TSV) + flexlayout-react(탭·분할) + git CLI 위임**
-
-실행 모델은 이 리포의 다른 도구와 같다. `start.cmd` 더블클릭 → 브라우저(Edge 앱 모드) 창 하나.
-메모리는 브라우저 탭 하나(50–150 MB) + node 프로세스(30–60 MB). Obsidian(700 MB~)·Notion과는 급이 다르다.
-
-예상 규모: 핵심(Phase 0–2) **약 5–7 작업일**, 결합 기능까지(Phase 3) **약 2주**.
+**왜 자작인가**: "Markdown(+Mermaid)과 TSV 를 나란히 편집, 가볍게, git 친화" 를 다 만족하는 기성품은 VS Code + 확장 조합뿐인데 무게가 Obsidian 급이다. 필요한 부품은 전부 MIT 로 있고, 빠진 부품(TSV 그리드 · 결합 문법)은 직접 만드는 편이 라이브러리를 고치는 것보다 쌌다(§3 · §5).
 
 ---
 
@@ -90,20 +78,7 @@ Field 블록 `TileDef`는 `Tile_` 접두와 매칭한다. 짝이 없으면 타�
 
 ## 3. 레퍼런스 조사 요약
 
-네 갈래로 조사했다(기성품 / 마크다운 에디터 / TSV 그리드 / 셸·git·레이아웃 / 결합 문법). 상세 출처는 §15.
-
-### 3.1 기성품으로 되나 (buy vs build)
-
-| 도구 | 무게 | 멀티 페인 | Mermaid | TSV 편집 | git |
-|---|---|---|---|---|---|
-| **VS Code + Edit CSV + Markdown Preview Mermaid** | Electron 300–500 MB | ◎ | ◎ | ○ (외부 변경 미반영, 1 MB↑ 취약) | ◎ |
-| SilverBullet 2.12 | Rust 서버 + PWA (가벼움) | ✗ | △ 코드위젯 API | ✗ | ○ |
-| Zettlr / MarkText / Typora | Electron | △ | ◎ | ✗ | ✗ |
-| Logseq / SiYuan / Trilium / AFFiNE / Anytype | Electron + 자체 DB | △ | ○ | 블록 표 | ✗ |
-| Dendron(중단) / Foam | VS Code 확장 | VS Code | 확장 | 확장 | VS Code |
-
-**결론**: 전부 되는 것은 VS Code 조합뿐인데 거부 기준(무게)에 걸린다. 자작이 정당하다.
-단, 착수 전에 VS Code 조합을 하루 써 보고 무게를 실측해 볼 가치는 있다(비용 0).
+마크다운 에디터 · TSV 그리드 · 결합 문법 세 갈래를 조사했다. 상세 출처는 §15. (기성품 비교 · 셸 · git 조사는 2026-12-10 지웠다 — 결론은 §0 · §20.)
 
 ### 3.2 마크다운 에디터
 
@@ -140,17 +115,6 @@ Mermaid 위젯 참고 구현은 `codemirror-markdown-hybrid`(MIT)에 있다.
 두 핵심 요구를 라이브러리가 보장하지 못하므로, 이 데이터 규모(≤ 수천 행)에서는 **자체 DOM 그리드(2.5–4k LOC)가
 Glide 채택+패치와 동급 이상**이라는 결론이다. 어느 쪽이든 상태·undo·직렬화는 우리 코드에 있어야 한다.
 
-### 3.4 셸 · git · 레이아웃
-
-> 일부 폐기 — 호스팅 · diff · TSV 셀 diff 행은 §20 참조(선택한 구현이 바뀌었다). 레이아웃 행은 그대로 유효하다.
-
-| 영역 | 후보 | 권고 |
-|---|---|---|
-| 호스팅 | 브라우저+File System Access API / **Node 사이드카** / Tauri / Electron / Bun 단일 exe / VS Code 확장 | **Node 사이드카** — Node 22가 이미 있고, 진짜 git CLI를 쓰므로 isomorphic-git의 CRLF(autocrlf 미구현)·성능·훅 문제가 통째로 사라진다. Tauri는 Rust+MSVC 툴체인·SmartScreen, Electron은 무게로 제외 |
-| diff 표시 | diff2html 12.7 KB / **@codemirror/merge** 87 KB / react-diff-viewer 51 KB+emotion / @git-diff-view 330 KB | CM6를 쓰면 `@codemirror/merge`가 거의 공짜(청크 되돌리기 포함). 히스토리 diff는 diff2html |
-| TSV 셀 diff | daff 1.4(MIT, 44 KB, deps 0) / 자작 | Key 열이 있으니 "Key로 행 매칭 → 셀 비교" 자작 50줄. daff는 3-way가 필요해질 때 |
-| 레이아웃 | dockview 87 KB / **flexlayout-react** 53 KB·deps 0 / react-mosaic / rc-dock / react-resizable-panels 19 KB(분할만) | **flexlayout-react** — 탭+분할+드래그 도킹+JSON 저장, 의존성 0, ARIA·키보드 명시 |
-
 ### 3.5 결합 문법 선행 사례
 
 | 방식 | 예 | GitHub에서 보일 때 |
@@ -169,42 +133,9 @@ Glide 채택+패치와 동급 이상**이라는 결론이다. 어느 쪽이든 �
 
 ## 4. 아키텍처
 
-> 폐기 — §20 참조. 사이드카 · git 패널 · `/api` · `/ws` 는 없어졌다. DocumentStore 와 페인 구조는 그대로 유효하다(백엔드는 `lib/fsa/fsaBackend.ts`).
+> 폐기 — §20 참조. 사이드카 · git 패널 · `/api` · `/ws` 는 없어졌다.
 
-```mermaid
-flowchart LR
-  subgraph Browser["브라우저 창 (msedge --app=…)"]
-    L[flexlayout-react<br/>탭 · 분할 · 레이아웃 JSON]
-    S[(DocumentStore<br/>path → Doc<br/>undo/redo · dirty)]
-    MD[MarkdownPane<br/>CodeMirror 6]
-    PV[PreviewPane<br/>react-markdown + mermaid]
-    GR[GridPane<br/>자체 DOM 그리드]
-    GT[GitPane<br/>status · diff · commit · log]
-    TR[FileTree]
-    L --> TR & MD & PV & GR & GT
-    MD <--> S
-    GR <--> S
-    PV --> S
-  end
-  subgraph Sidecar["node server.mjs  (127.0.0.1:포트, 토큰)"]
-    API["/api/fs · /api/git (REST)"]
-    WS["/ws (파일 변경 이벤트)"]
-    FS[(문서 리포 폴더)]
-    G[git CLI]
-    API --> FS
-    API --> G
-    WS -. fs.watch .-> FS
-  end
-  S <-->|fetch| API
-  WS -->|변경 알림| S
-```
-
-세 층이다.
-
-1. **사이드카** — 정적 파일 서빙 + 파일/폴더 API + git CLI 호출 + 파일 감시. 의존성 0(`node:http`, `node:fs`, `node:child_process`).
-2. **DocumentStore** — 열린 문서의 단일 진실. 경로별로 문서 하나, 창이 몇 개 열려 있든 같은 객체를 바라본다(R2).
-   undo/redo는 문서 단위. 저장은 "현재 상태 → 직렬화 → PUT". 외부 변경 이벤트가 오면 dirty 여부에 따라 자동 재로드 또는 충돌 배너(R8).
-3. **페인** — 문서 종류와 보기 방식의 조합. `md`는 소스(CM6) / 미리보기 / 분할, `tsv`는 그리드. 페인은 상태를 갖지 않고 Store만 바라본다.
+지금 구조는 두 층이다. **DocumentStore** — 열린 문서의 단일 진실. 경로별로 문서 하나, 창이 몇 개 열려 있든 같은 객체를 본다(R2). undo/redo 는 문서 단위, 외부 변경은 dirty 여부에 따라 자동 재로드 또는 충돌 배너(R8). **페인** — 문서 종류와 보기 방식의 조합(`md` 는 소스 / 하이브리드 / 분할 / 미리보기, 표는 그리드). 상태를 갖지 않고 Store 만 본다. 파일 접근은 `lib/backend.ts` 의 `Backend` 인터페이스 뒤의 `lib/fsa/fsaBackend.ts`. 소스 구조는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ---
 
@@ -214,14 +145,7 @@ flowchart LR
 
 ### D1. 셸 = Node 사이드카 + 브라우저
 
-> 폐기 — §20 참조(B1 · B2). Node 사이드카 · 고정 포트 · 토큰은 없어지고 Edge PWA + File System Access 로 바뀌었다.
-
-- **결정** `node server.mjs --root <폴더> --open` 이 `127.0.0.1:<포트>`에 뜨고 Edge 앱 모드 창을 연다. 포트는 문서 폴더 경로로 정한 고정값(43000~44999)이고, 쓰이고 있으면 임의 포트 — 브라우저 저장소(레이아웃·열 너비·보기 모드·테마)가 오리진별이라 실행마다 포트가 바뀌면 다시 열 때마다 처음 상태가 된다(2026-10-25 TC-105 에서 발견, §19).
-- **근거** Node 22·git 2.45·Edge/Chrome이 이미 설치되어 있다. 진짜 git CLI를 쓰므로 사용자의 autocrlf·credential helper·hooks가 그대로 동작한다.
-  파일 감시는 `fs.watch({recursive:true})`가 Windows에서 네이티브로 된다. 실행 모델이 `python -m http.server` 습관과 같다.
-- **보안** 127.0.0.1만 바인딩, 시작 시 난수 토큰을 URL fragment로 전달해 요청 헤더로 검사, `Host`/`Origin` 검사(DNS rebinding 방지), 요청 경로를 root 아래로 정규화(`..` 차단). 로컬 도구로는 이 넷이면 충분하다.
-- **기각** 순수 브라우저+File System Access API: git을 isomorphic-git으로 돌려야 하는데 autocrlf 미구현으로 Windows에서 CRLF 파일이 전부 modified로 보이는 함정, `file://`에서 권한 핸들 지속 불확실. Tauri: Rust+MSVC 툴체인과 첫 빌드 수 분, 미서명 exe SmartScreen. Electron: 거부 사유와 동일.
-- **되돌리기** 파일/git 접근은 `Backend` 인터페이스 하나 뒤에 둔다. 나중에 FSA 백엔드(브라우저 전용 모드)나 `bun build --compile`(Node 없는 PC 배포)을 붙일 수 있다.
+> 폐기 — §20 참조(B1 · B2). Edge PWA + File System Access 로 바뀌었다. 파일 접근을 `Backend` 인터페이스 하나 뒤에 둔다는 결정은 그대로다.
 
 ### D2. 마크다운 = CodeMirror 6 소스 편집 + 별도 미리보기 (v1), 하이브리드 Live Preview는 v2
 
@@ -233,7 +157,7 @@ flowchart LR
 
 ### D3. TSV 그리드 = 자체 제작 (DOM + 행 가상화)
 
-- **결정** `string[][]` 위에 DOM 표를 그리고 `@tanstack/react-virtual`(3 KB)로 행 윈도잉. 편집은 셀 위 `<textarea>` 하나,
+- **결정** `string[][]` 위에 DOM 표를 그리고 고정 행 높이로 직접 계산하는 행 윈도잉(§11 Phase 1). 편집은 셀 위 `<textarea>` 하나,
   `isComposing` 가드로 IME를 근본 해결. 붙여넣기는 `text/plain`의 TSV를 그대로 해석(Sheets·Excel 호환).
 - **근거** §3.3. 라이브러리를 써도 IME 패치·undo·직렬화·검증 렌더를 우리가 써야 하고, 캔버스 그리드(Glide)는 검증 밑줄·툴팁·주석 열 회색 같은 표현을 캔버스로 다시 그려야 한다. 데이터가 ≤ 수천 행이라 DOM으로 충분하다.
 - **범위 통제** v1 기능 목록을 §11 Phase 1에 고정한다. 범위 선택·채우기 핸들·열 드래그 재정렬·찾기/바꾸기는 Phase 3.
@@ -249,11 +173,7 @@ flowchart LR
 
 ### D5. git = CLI 위임, 앱은 다섯 가지만
 
-> 폐기 — §20 참조(B10). git 기능은 앱 범위에서 뺐다. git 은 앱 밖에서 쓴다.
-
-- **결정** ① 트리·탭에 상태 배지(`git status --porcelain=v2`) ② 현재 파일 vs HEAD — md는 `@codemirror/merge`(청크 되돌리기), tsv는 Key 매칭 셀 diff ③ 선택 파일 커밋(메시지 입력) ④ `git log --follow`로 파일 히스토리, 특정 버전 열기(`git show REV:path`) ⑤ 복원(`git restore`).
-- **근거** 문서 편집기에 필요한 git은 이 다섯이고 전부 CLI 출력 파싱으로 끝난다. push/pull/브랜치는 v2에 버튼 하나로 위임.
-- **기각** isomorphic-git(D1), 전용 diff 라이브러리(CM6가 있으니 불필요).
+> 폐기 — §20 참조(B10). git 은 앱 밖에서 쓴다.
 
 ### D6. 결합 문법 = `tsv-view` 코드펜스 + YAML 본문
 
@@ -317,9 +237,7 @@ interface ColumnSchema {
 
 ### 6.4 외부 변경
 
-사이드카가 `fs.watch`로 변경을 WebSocket으로 알린다. 저장 직후 자기 변경은 mtime으로 무시.
-열린 문서가 깨끗하면 조용히 재로드, dirty면 상단 배너 "디스크에서 바뀜 — [다시 읽기] [내 것 유지]".
-저장 API는 `baseMtime`을 함께 보내고 디스크가 더 새로우면 409 — 덮어쓰기 사고 방지.
+저장 직후 자기 변경은 수정 시각으로 무시. 열린 문서가 깨끗하면 조용히 재로드, dirty 면 상단 배너 "디스크에서 바뀜 — [다시 읽기] [내 것 유지]". 저장 때 디스크가 더 새로우면 덮어쓰지 않고 충돌로 알린다. 감지 방법은 §20 B7.
 
 ---
 
@@ -369,98 +287,31 @@ template: |
 
 ## 8. 화면
 
-> 일부 폐기 — 아래 그림의 git 패널 · 배지(`M/A/?`) · `Ctrl+Enter` 커밋은 §20 B10 에서 없앴다. 나머지(탭 · 분할 · 그리드 표시)는 유효하다.
-
-```
-┌ 파일 트리 ─┬─ 탭셋 A ─────────────────────┬─ 탭셋 B ────────────────┐
-│ docs/      │ [타일 기획.md ●] [지구.md]     │ [Tile_Table.tsv ●]        │
-│  타일.md ● │                               │ Key | DisplayName | Terr… │
-│ data/      │ ## 고봉(Peak) 타일            │ Peak-Snow | Peak | Peak … │
-│  Tile_…  ● │ 이동·식량 비용이…              │ Peak-Lava | Peak | Peak … │
-│            │ ┌ tsv-view ───────────────┐    │                           │
-│            │ │ Key  Surface  Move  Food │    │  ⓘ MovementCost: 이동 비용. │
-│            │ │ Peak-Snow  Snow  9  6    │    │    길찾기에서 사용         │
-│            │ └──────────────────────────┘    │                           │
-├────────────┴───────────────────────────────┴───────────────────────────┤
-│ git  M docs/타일.md  M data/Tile_Table.tsv   [diff] [커밋 메시지…] [커밋] │
-└────────────────────────────────────────────────────────────────────────┘
-```
-
-- 탭 제목 옆 `●` = 미저장, 트리 배지 `M/A/?` = git 상태.
-- 단축키: `Ctrl+S` 저장 · `Ctrl+Shift+S` 모두 저장 · `Ctrl+P` 파일 검색 · `Ctrl+\` 오른쪽에 분할 · `Ctrl+Z/Y` · `F2`/`Enter` 셀 편집 · `Esc` 취소 · `Ctrl+Enter` 커밋.
-- 그리드: 헤더 2행 고정, 주석 열 회색, enum 셀은 드롭다운(리스트 셀은 다중 선택), bool은 체크박스, 오류 셀 빨간 밑줄, 열 머리 호버에 Field 설명.
+그리드: 헤더 2행 고정, 주석 열 회색, enum 셀은 드롭다운(리스트 셀은 다중 선택), bool 은 체크박스, 오류 셀 빨간 밑줄, 열 머리 호버에 Field 설명. 탭 제목 옆 `●` = 미저장. 단축키는 `SHORTCUTS.md`. (전환 전 화면 그림과 git 패널은 지웠다 — §20 B10.)
 
 ---
 
 ## 9. 사이드카 API 초안
 
-> 폐기 — §20 참조. 서버가 없어 이 API 는 없다. 같은 역할은 `Backend` 인터페이스(`lib/backend.ts`)와 `lib/fsa/fsaBackend.ts` 가 한다.
-
-| 메서드 | 경로 | 역할 |
-|---|---|---|
-| GET | `/api/tree` | `.md/.tsv` 트리(`.git`, `node_modules` 제외) + git 상태 배지 |
-| GET | `/api/file?path=` | `{ text, mtime }` |
-| PUT | `/api/file?path=` | 본문 `{ text, baseMtime }` → 디스크가 더 새로우면 `409` |
-| GET | `/api/git/status` | `--porcelain=v2` 파싱 결과 |
-| GET | `/api/git/show?path=&rev=HEAD` | 그 리비전의 파일 내용 |
-| GET | `/api/git/log?path=` | `[{hash, date, author, subject}]` (`--follow`) |
-| POST | `/api/git/commit` | `{ paths, message }` → `git add` + `git commit` |
-| POST | `/api/git/restore` | `{ path }` |
-| WS | `/ws` | `{ type: 'change', path }` |
-
-모든 요청에 `X-Token` 헤더. 경로는 root 아래로 정규화하고 심볼릭 링크는 따르지 않는다.
-(2026-10-21) 가져온 폴더·인코딩·폴더 고르기 API 는 §18.4.
+> 폐기 — §20 참조. 서버가 없어 API 는 없다. 같은 역할은 `lib/backend.ts` 의 `Backend` 인터페이스와 `lib/fsa/fsaBackend.ts` 가 한다.
 
 ---
 
 ## 10. 프로젝트 구조 · 빌드 · 실행
 
-> 폐기 — §20 참조. `server.mjs` · `start.cmd` · `bin/jaydocs.mjs` · `npm run pack` · zip 릴리즈는 없어졌다. 현재 구조 · 실행 · 배포는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
-
-```
-JayDocs/
-  package.json            react 18 · vite · typescript · @codemirror/* · flexlayout-react · react-markdown · mermaid(동적) · @tanstack/react-virtual · vitest
-  server.mjs              사이드카 (런타임 의존성 0)
-  start.cmd               node server.mjs --root "%~1" --open   (폴더를 끌어다 놓거나 인자로)
-  vite.config.ts
-  src/
-    main.tsx  App.tsx
-    lib/
-      backend.ts          Backend 인터페이스 + HttpBackend
-      tsv/  parse.ts  serialize.ts  schema.ts  field.ts  validate.ts  diff.ts
-      md/   tsvView.ts(블록 파서·where 평가)  template.ts(mermaid 템플릿)  mermaid.ts(동적 로드·캐시)
-      store/ documents.ts  undo.ts
-    components/
-      Layout.tsx  FileTree.tsx  MarkdownPane.tsx  PreviewPane.tsx  GitPane.tsx
-      grid/  Grid.tsx  Cell.tsx  CellEditor.tsx  Selection.ts  Clipboard.ts  editors/(Enum, Bool)
-  tests/                  tsv 왕복(첨부 7개 파일 고정 픽스처) · field 파싱 · where 식 · 템플릿
-  dist/                   vite build 결과 (사이드카가 서빙)
-```
-
-- `npm run dev` — Vite 개발 서버가 `/api`를 사이드카로 프록시. `npm run build` → `dist/`.
-- 배포 형태는 `JayDocs/` 폴더 그대로(`dist/` + `server.mjs` + `start.cmd`). Node만 있으면 된다.
-  - (2026-10-13 추가) 다른 리포에서도 쓰기: `bin/jaydocs.mjs` + package.json `bin` → `npm link` 한 번이면 어디서나 `jaydocs [폴더]`. 다른 PC 로는 `npm run pack` 이 `release/jaydocs/`(+zip)를 만든다 — node_modules 없이 Node 22+ 만. `--ignore a,b` 로 큰 폴더를 트리·감시에서 뺀다. 창 제목은 `<폴더 이름> — JayDocs`.
-- 이 리포의 관행대로 README에 사용법을 적고, 루트 README 도구 목록에 한 줄 추가한다.
+> 폐기 — §20 참조. 현재 구조 · 실행 · 배포는 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ---
 
 ## 11. 단계별 계획
 
-> Phase 0 의 사이드카 · Phase 2 의 git 항목은 폐기 — §20 참조. 당시 달성 기록으로 남긴다.
+> 사이드카 · git 항목은 지웠다(§20). 구현 메모는 지금도 유효하다.
 
-각 Phase 끝에 "검증" 조건을 통과해야 다음으로 간다. 기간은 집중 작업일 기준의 추정이다.
+### Phase 0 — 뼈대  ✅ 2026-10-11
 
-### Phase 0 — 뼈대 (1일)  → R1, R2 일부  ✅ 2026-10-11 완료
+flexlayout 레이아웃, 파일 트리, `.md` 탭 열기(CM6 + lang-markdown), 저장, dirty 표시, 같은 파일 두 창 동기화. 문서 리포 `SagaDocs` 초기화(§14).
 
-실제 구현에서 설계와 달라진 점: 변경 알림은 WebSocket 대신 **SSE**(`/api/events`, 서버→클라이언트만 필요하고 의존성 0으로 끝남). 파일 감시는 chokidar 없이 `fs.watch({recursive:true})`.
-`rename`/`delete` API 는 Phase 2 로 미룸. 빌드 도구는 설치 시점의 최신(Vite 8, TypeScript 7, flexlayout-react 0.11).
-
-- `server.mjs`: tree/file/put, 토큰, `fs.watch` → WS, `--open`.
-- SPA: flexlayout 레이아웃, 파일 트리, `.md` 탭 열기(CM6 + lang-markdown), 저장, dirty 표시, 같은 파일 두 창 동기화.
-- 문서 리포 초기화(§14): `SagaDocs` 리포를 만들고 export 7개 파일을 폴더 구조에 맞게 옮긴다. (처음엔 `D:\SagaDocs`에 만들었다가 §13-2 결과에 따라 같은 날 `C:\Users\gaber\Documents\GitHub\SagaDocs`로 옮기고 파일 이름을 정리했다.)
-- **검증** `SagaDocs`를 열어 md를 만들고 저장, 두 창에서 같은 문서가 같이 바뀐다.
-
-### Phase 1 — TSV (2–3일)  → R4, R5, R6  ✅ 2026-10-11 완료
+### Phase 1 — TSV  ✅ 2026-10-11
 
 구현 메모(설계와 다르거나 설계가 비워 둔 부분):
 - 표는 **불변 스냅샷** — 편집마다 새 `TsvTable`, 바뀐 행만 새 객체. undo/redo 는 이전 표 객체를 쌓는 것이고, 저장된 스냅샷과 **같은 객체면 깨끗한 상태**(되돌려서 저장 시점으로 오면 다시 깨끗). 300단계.
@@ -473,26 +324,19 @@ JayDocs/
 - `parse/serialize` + 왕복 테스트(첨부 7개 파일 바이트 동일).
 - 그리드 v1: 행 가상화, 키보드 이동(방향키·Tab·Enter), 셀 편집(`F2`/`Enter`/타이핑, **IME**), undo/redo, Sheets 복사/붙여넣기(단일·다중 셀), 행 삽입/삭제/복제, 열 삽입/삭제, 헤더 2행 고정, 열 너비 조절, 주석 열 회색.
 - 스키마: 타입 행 + Field 블록 유도, 툴팁, enum 드롭다운(리스트 포함), bool 체크박스, byte/uint/float 검증, Key 중복.
-- **검증** Tile_Table에 Peak 행 하나 추가 → `git diff`가 그 한 줄. 한글 설명 셀에 타이핑해도 자모가 안 빠진다. Sheets에서 3×3 복사 → 붙여넣기.
 
-### Phase 2 — 미리보기 · git · 결합(읽기) (2일)  → R3, R7, R8, R9 읽기  ✅ 2026-10-11 완료
+### Phase 2 — 미리보기 · 결합(읽기)  ✅ 2026-10-11
 
 구현 메모:
 - 미리보기는 react-markdown 10 + remark-gfm. mermaid 12 는 `import()` 로 첫 다이어그램 때만 내려받는다(lazy chunk, ELK 등 레이아웃 엔진은 그 안에서 또 나뉜다). 소스/분할/미리보기 모드는 문서별로 localStorage 에 남는다.
 - `tsv-view` 본문은 YAML 전체가 아니라 **작은 부분집합**(스칼라 · `[a, b]` · 블록 목록 · `|` 블록)만 자체 파싱. `where` 는 토크나이저 + 재귀 하강(`== != > < >= <= in / not in && || ! ()`), 숫자끼리는 숫자 비교, 리스트 셀은 `in` 에 항목 단위로 걸린다. `file` 은 리포 상대, `./`·`../` 면 md 기준. 마크다운 링크는 md 기준(`/` 면 리포 루트).
 - tsv-view 는 스토어의 같은 `TsvDoc` 을 바라보므로 그리드 수정이 바로 보이고 "● 저장 전 내용" 을 표시한다. 행 클릭 → `nav.openPath(path, {r, c})` 로 그리드 탭을 열고 그 행을 활성화.
-- git 은 사이드카가 CLI 를 `execFile` 로 호출(`-z` 포맷, `--` 구분, `GIT_LITERAL_PATHSPECS`, 커밋 메시지는 stdin). `commit --only -- <paths>` 로 고른 파일만. `restore` 는 HEAD 에 있는 파일만. ROOT 가 리포의 하위 폴더여도 경로를 변환한다.
-- diff: md 는 `@codemirror/merge` MergeView(왼쪽 HEAD 읽기 전용, 오른쪽은 스토어와 동기화된 편집 가능 뷰, 청크 되돌리기 화살표). tsv 는 `lib/tsv/diff.ts` 가 Key 로 행을 맞춰 셀 변경을 나열, 항목 클릭 → 그리드의 그 셀로.
-- "이 버전으로" 는 git 을 건드리지 않고 그 리비전 내용을 **문서에 넣기만** 한다(저장은 사용자가). "되돌리기" 는 `git restore` + 문서 재로드.
-- 이름 바꾸기/삭제는 트리 오른쪽 클릭. 저장 전 문서가 걸려 있으면 거부. 열린 탭은 경로를 따라 바꾸거나 닫는다. 사이드카는 `.git` 경로를 모든 API 에서 거부한다.
-- 레이아웃: 기존 localStorage 레이아웃에 아래쪽 git 패널(border)이 없으면 덧붙인다(버전 올리지 않음).
+- 이름 바꾸기/삭제는 트리 오른쪽 클릭. 저장 전 문서가 걸려 있으면 거부. 열린 탭은 경로를 따라 바꾸거나 닫는다.
 
 - PreviewPane(react-markdown + mermaid 동적 로드), 페인 모드 소스/미리보기/분할.
 - `tsv-view` 블록: 파서, `where`/`columns`/`sort`, 읽기 전용 표, 행 클릭 → 그리드 열기.
-- git: 배지, HEAD diff(md는 `@codemirror/merge`, tsv는 Key 매칭 셀 diff), 커밋, 로그, 특정 버전 보기, 복원. 외부 변경 배너·409 처리.
-- **검증** 기획 md 안에서 Peak 행 표가 보이고, 그리드에서 값을 바꾸면 미리보기가 따라온다. 커밋 → 로그 → 이전 버전 열기 → 복원.
 
-### Phase 3 — 결합 심화 (3일+)  → R9 편집, R10, R11, R12  ✅ 2026-10-11 완료
+### Phase 3 — 결합 심화  ✅ 2026-10-11
 
 구현 메모:
 - **그 자리 편집**: 미리보기·하이브리드의 tsv-view 표는 그리드와 같은 방식(숨은 textarea 하나, IME 가드)으로 셀을 고친다. 같은 `TsvDoc` 에 `store.editTable` 로 넣으니 그리드·다른 창·bake 가 즉시 같은 표를 본다. 필터로 숨은 행은 건드리지 않는다. enum 드롭다운·검증 밑줄은 그리드 전용(표에는 밑줄만).
@@ -510,18 +354,7 @@ JayDocs/
 
 ## 12. 리스크와 대응
 
-> 사이드카 · Edge 앱 모드 · git 관련 행은 폐기 — §20 참조.
-
-| 리스크 | 대응 |
-|---|---|
-| 자체 그리드 범위 확대 | Phase 1 목록 고정. 예산 2배 초과 시 RevoGrid로 교체(D3 탈출구) |
-| CM6 위젯과 한글 조합 충돌(v2 하이브리드) | 활성 줄은 raw 유지, `view.composing` 동안 decoration 갱신 보류. v1은 미리보기 분리라 해당 없음 |
-| 다른 에디터나 `git pull`이 열린 파일을 바꿈 | R8 감지 + 409. 원본은 git이므로(§13-1) Sheets 재export 병합은 범위 밖 |
-| SagaDocs 형식과 게임 표 형식이 어긋남 | 해당 없음 — 게임은 SagaDocs를 직접 읽지 않고 `/design` 세션이 옮겨 쓴다(§13-2). JayDocs는 §2 형식만 지키면 된다 |
-| Field 시트가 자유 서식이라 못 읽는 경우 | 휴리스틱 실패 = 툴팁/enum 없음일 뿐. 타입 행만으로 검증은 계속됨 |
-| flexlayout-react 단일 메인테이너 | 페인은 레이아웃을 모르므로 교체 비용 낮음(D4) |
-| Edge 앱 모드가 없는 환경 | 일반 탭으로 연다. Chrome도 `--app` 지원 |
-| 사이드카 포트 충돌·좀비 프로세스 | 폴더별 고정 포트가 쓰이고 있으면 임의 포트로 + 브라우저 창이 닫히면 heartbeat 끊김으로 자동 종료 |
+> 2026-12-10 지움. 사이드카 · git · Edge 앱 모드의 위험은 §20 전환으로 사라졌고, 남은 것(그리드 교체 탈출구 · Field 휴리스틱 실패는 툴팁/enum 없음일 뿐 · flexlayout 교체 비용)은 §5 D3 · D4 · D7 에 있다.
 
 ---
 
@@ -542,7 +375,7 @@ JayDocs/
 
 ## 14. 문서 리포 구조 제안 (`SagaDocs`)
 
-JayDocs(도구)와 SagaDocs(내용)는 **별개의 리포**다. 도구는 자기 리포(처음엔 JayTools 안, 2026-10-25 독립)에, 기획 원본은 자기 리포에 두어야 도구를 바꿔도 기획 히스토리가 깨끗하다.
+JayDocs(도구)와 SagaDocs(내용)는 **별개의 리포**다. 도구는 자기 리포(처음엔 JayTools 안, 2026-10-25 독립)에, 기획 원본은 자기 리포에 두어야 도구를 바꿔도 기획 히스토리가 깨끗하다. (폴더 트리 제안은 2026-12-10 지웠다 — 실제 구조는 그 리포의 README.)
 
 ### 원칙
 
@@ -552,54 +385,12 @@ JayDocs(도구)와 SagaDocs(내용)는 **별개의 리포**다. 도구는 자기
 4. **`_Table` ↔ `_Field` 짝은 같은 폴더**에 둔다. JayDocs가 이 규칙으로 스키마를 찾는다(§2).
 5. 폴더 이름은 영어(Unity 쪽 경로·키와 일치), 문서 제목과 본문은 한국어.
 
-### 트리
-
-```
-SagaDocs/                          git 리포 (GitHub: Jay/SagaDocs, private) · 로컬 C:\Users\gaber\Documents\GitHub\SagaDocs (Project-SAGA 옆)
-  README.md                        리포 안내 · 폴더 규칙 · JayDocs로 여는 법
-  .gitattributes                   *.md *.tsv text eol=lf   (Windows에서도 LF 고정 → 왕복 보존·diff 안정)
-  .editorconfig                    다른 에디터로 열어도 탭·LF 유지
-  00-Overview/
-    SAGA 개요.md                   한 장 요약, 핵심 루프
-    용어집.md                      Key 명명 규칙(단어 사이 `-`), 타입 행 규칙(§2) — "계약" 문서
-    로드맵.md
-  10-World/
-    Tile/
-      Tile.md                      지형·표면 기획 (tsv-view로 Tile_Table 임베드)
-      Tile_Table.tsv
-      Tile_Field.tsv
-    Road/
-      Road.md
-      Road_Field.tsv
-    Resources/
-      Resources.md
-      Resources_Field.tsv          (Resources_Table은 아직 없음 — 만들 때 여기)
-  20-Settlement/
-    District/
-      District.md
-      District_Table.tsv
-      District_Field.tsv           (DistrictDef·BuildingDef·RecipeDef·Trait 블록 포함 — 그대로 둔다)
-    Building/
-      Building.md
-      Building_Table.tsv           (export의 Buidling_Table)
-    Recipe/
-      Recipe.md                    (Recipe_Table은 아직 없음)
-  30-Economy/                      자원 흐름 · 생산 · 유지비 — mermaid 다이어그램 위주
-  40-Characters/
-  50-Systems/                      길찾기 · 틱 · 이벤트 등 규칙 문서
-  90-Journal/
-    2026-10-11.md                  작업 일지 (Asana 대체 — 할 일·결정 기록)
-  _assets/                         md에 붙이는 이미지
-```
-
 ### 운영 규칙
 
 - **한 폴더 = 한 도메인 = 한 기획 md + 0~n개의 TSV.** TSV가 둘 이상 필요하면(예: Building 하위 Recipe) 하위 폴더를 판다.
 - `District_Field.tsv`처럼 한 Field 시트가 여러 테이블(District·Building·Recipe)을 설명하는 경우는 **그대로 둔다.** JayDocs는 블록 이름(`BuildingDef`)으로 다른 폴더의 테이블도 찾는다(§6.2 ④를 "같은 폴더 → 리포 전체" 순으로 확장).
-- 커밋 단위는 "기획 한 가지"(예: `Peak 타일 추가`). JayDocs의 커밋 패널이 바뀐 md·tsv를 같이 담는다.
 - **게임과의 연결은 사람(세션)이 한다.** SAGA의 `/design` 세션이 SagaDocs를 읽기만 하고 게임 형식으로 옮겨 쓴다. 복사 스크립트·서브모듈·심볼릭 링크는 쓰지 않는다(`Assets/` 안에 두면 Unity가 `.meta`를 만들어 리포가 더러워진다). SagaDocs는 SAGA 쪽에서 읽기 전용.
 - `/design`이 Key로 행을 맞춰 옮기므로 **Key는 파일 안에서 유일**해야 하고, `_Field`의 **블록(빈 줄 구분, 첫 줄 = 블록 이름)** 형식은 SAGA 비교 도구가 변화를 읽는 기준이라 유지한다.
-- 이주 절차(Phase 0 끝에 1회): export 7개 파일을 위 위치로 복사·개명 → `git init` → `git add -A` → 첫 커밋 `Google Sheets export 2026-09-27 이주` → GitHub private 리포에 push.
 
 ---
 
@@ -637,9 +428,7 @@ Jay 가 미뤄 둔 "수식" 을 넣으려면 파일 계약(§2: 셀은 값 그�
 
 ## 18. 폴더 가져오기 · 형식 확장 (2026-10-21)
 
-> 서버 관련 내용(F2 · F3 · F7, §18.3 의 사이드카 항목, §18.4 API 전체, §18.5 의 git 항목)은 폐기 — §20 참조. 폴더 가져오기 자체는 §20 B3 · §21 로 이어진다.
-
-계획·결정 과정·단계별 완료 메모는 [PLAN-folder-import.md](PLAN-folder-import.md). 여기에는 확정된 결과만 적는다.
+> 서버 관련 결정(F2 목록 파일 · F3 폴더 고르기 · F7 git)과 API 는 폐기 — §20 B3 · §21 로 이어진다. 2026-12-10 지웠다. 계획 문서 `PLAN-folder-import.md` 도 같은 날 지웠다 — 결정은 아래 F 번호가 전부다.
 
 ### 18.1 요구 (Jay, 2026-10-21)
 
@@ -653,43 +442,24 @@ Jay 가 미뤄 둔 "수식" 을 넣으려면 파일 계약(§2: 셀은 값 그�
 
 | # | 결정 | 근거 · 대가 |
 |---|---|---|
-| F1 | 경로 = 주 폴더는 그대로, 가져온 폴더는 `@별칭/…` (`src/lib/roots.mjs`, 사이드카와 공유) | 기존 경로·레이아웃·tsv-view·테스트가 하나도 안 바뀐다. 주 폴더 최상위 `@이름` 폴더와 같은 별칭은 거부 |
-| F2 | 목록은 `~/.jaydocs/workspaces.json` 에 주 폴더 실제 경로별로 (`mounts` · `recent`). `--mount` 는 이번 실행만, `--config` 로 파일 바꾸기 | 리포를 더럽히지 않는다(D4 와 같은 원칙). 서버가 경로를 허가해야 하므로 localStorage 가 아니라 서버 쪽 |
-| F3 | 폴더 고르기 = 경로 붙여넣기 + 사이드카 자동 완성(`/api/fs/dirs`) + Windows 폴더 창(`/api/fs/pick`, PowerShell WinForms) | 브라우저는 폴더의 절대 경로를 주지 않는다. 키보드만으로 끝나는 길이 기본 |
+| F1 | 경로 = 주 폴더는 그대로, 가져온 폴더는 `@별칭/…` (`src/lib/roots.mjs`) | 기존 경로·레이아웃·tsv-view·테스트가 하나도 안 바뀐다. 주 폴더 최상위 `@이름` 폴더와 같은 별칭은 거부 |
 | F4 | 겹치는 폴더(주 폴더·다른 마운트를 품거나 그 안)·드라이브 전체·사용자 폴더 전체 거부. 마운트는 Unity 폴더(`Library` `Temp` `Logs` `obj` `Build(s)` `UserSettings` `MemoryCaptures`)를 빼고 **문서 없는 폴더는 숨기고** 2만 항목에서 멈춘다 | 같은 파일이 두 경로로 열리면 스토어 동기화가 깨진다. Unity Assets 같은 큰 트리 대비 |
 | F5 | 형식 표 `src/lib/filetypes.mjs` 한 곳 (`kind`: md · table · text, `lang`, `codec`) | 사이드카·트리·창·새 파일 검사가 같은 표를 읽는다. 형식 추가 = 한 줄 |
 | F6 | UTF-8 이 아니면 EUC-KR 로 읽고 **읽기 전용**, "UTF-8 로 바꿔 저장"(CSV 는 BOM 붙임). NUL·UTF-16·5 MB 초과는 열지 않음. 사이드카도 convert 없이 덮어쓰지 않음 | 예전엔 CP949 파일을 열어 저장하면 한글이 조용히 깨졌다. CP949 인코더가 없어 원래 인코딩으로 되쓰지는 않는다 |
-| F7 | git 은 주 폴더만 — 가져온 경로는 git API 가 400, 배지·diff·기록 명령 없음 | 가져온 폴더 저장은 되돌릴 수 없다 → 읽기 전용 옵션과 대화창 안내로 보완 |
 | F8 | CSV = 같은 그리드·같은 표 모델(`TsvTable.format`), 읽기·쓰기만 `lib/tsv/csv.ts`(RFC 4180). 레코드 원문 + `quoted[]` 로 왕복 보존. 타입 행 없는 CSV 는 첫 줄을 머리글로 | 그리드·되돌리기·찾기·채우기를 다시 만들 필요가 없다. `_Field`·계산식은 TSV 전용으로 둔다 |
 | F9 | JSON 은 텍스트 창 + 구문 강조 + 문법 검사, 정렬은 명령으로만, 내용이 바뀌는 정렬(`1.0`, 큰 정수, 중복 키, 숫자 키 순서)은 거부 | 자동 정렬은 diff 를 통째로 바꾼다 |
 
 ### 18.3 구조에 생긴 것
 
-- **사이드카**: `PRIMARY` + `MOUNTS`(별칭 → `{ abs, real, readOnly, persist, watcher }`). `resolveSafe(appPath)` → `{ abs, rel, inner, root }`, 쓰기는 `resolveWritable`(읽기 전용 403), git 은 `primaryOnly`. 감시는 루트마다 `watchRoot`(폴더가 사라져도 프로세스는 산다). `decodeText`·`readTextFile` 이 인코딩·바이너리·크기를 본다.
 - **스토어**: `encoding` · `setMounts` · `readOnlyReason(path)`(`'mount' | 'encoding' | null`) · `convertToUtf8`. 표 읽기·쓰기는 `lib/tsv/table.ts`(`parseTable(text, path)` · `serializeTable` · `tableOpenWarnings` · `sanitizeFor`).
 - **루트 안 해석**: tsv-view `file:` · `/` 링크 · 이미지 · `_Field` 찾기 · 계산식 `lookup` 은 그 문서가 속한 루트 안에서 (`inRootOf`, `sameRoot`). `../` 는 루트 밖으로 못 나간다.
 - **화면**: 트리 맨 아래 `@별칭` 노드(🔗/🔒)와 오른쪽 클릭(읽기 전용 · 새로 고침 · 해제 · 탐색기에서 보기), 가져오기 창(`Ctrl+Shift+O`), `ReadOnlyBanner`, 오른쪽 아래 알림. 팔레트에 폴더별 해제·읽기 전용 명령(동적 등록).
 - **클립보드**: 줄바꿈·탭이 든 칸만 Sheets·Excel 관행대로 `"…"` 로 주고받는다(그 밖의 `"` 는 글자 그대로 — §2 규칙 유지).
 
-### 18.4 API 추가 (§9 에 더해)
-
-| 메서드 | 경로 | 역할 |
-|---|---|---|
-| GET | `/api/tree` | 응답에 `mounts: [{ alias, path, readOnly, persist, truncated, entries, error }]` 추가 |
-| GET | `/api/file` | 응답에 `encoding` 추가. 415(바이너리·UTF-16) · 413(5 MB 초과) |
-| PUT | `/api/file` | 본문 `convert: true` 일 때만 UTF-8 아닌 파일을 덮어쓴다. 읽기 전용 폴더면 403 |
-| GET · POST · PATCH · DELETE | `/api/roots` | 목록(+ `recent` · `missing` · `platform`) · 가져오기 `{ path, alias?, readOnly? }` · `?alias=` 읽기 전용 `{ readOnly }` · 해제 |
-| POST | `/api/roots/forget` | 최근·못 찾은 목록에서 지우기 `{ path }` |
-| GET | `/api/fs/dirs?prefix=` | 하위 폴더 자동 완성(최대 50, 빈 입력이면 드라이브) |
-| POST | `/api/fs/pick` | Windows 폴더 고르기 창 → `{ path \| null }` |
-| POST | `/api/reveal` | 탐색기에서 보기 `{ path }` (파일은 선택한 채, `@별칭` 은 그 폴더) |
-
 ### 18.5 하지 않은 것 · 알려진 한계
 
-- 가져온 폴더의 git(필요해지면 루트별 `rev-parse --show-toplevel` + 리포별 묶음 패널, 약 1일 — PLAN F7 끝).
 - 세미콜론 CSV, CSV 의 `_Field`·계산식, `.yaml`·`.mmd` 형식(형식 표에 한 줄씩이면 된다).
-- git diff·이전 버전 보기는 `git show` 를 UTF-8 로 읽는다 — CP949 파일의 diff 는 깨져 보인다(변환 저장 뒤엔 정상).
-- 자동으로 시험하지 못한 것: PowerShell 폴더 창, 탐색기 열기, 실제 Excel 과의 복사·붙여넣기와 Excel 에서 열기(TC-1203 · 1214 · 1304 · 1305 · 1307).
+- 실제 Excel 과의 복사·붙여넣기와 Excel 에서 열기는 자동으로 시험하지 못했다(TC-1304 · 1305 · 1307).
 
 ---
 
@@ -716,13 +486,13 @@ TC 156개를 Jay 기억 + Claude 자동 실행으로 채운 뒤(결과는 TESTCA
 
 ## 20. 브라우저 앱 전환 (2026-10-31)
 
-Jay 혼자 쓰고 git 은 앱 밖에서 충분하다는 판단으로, 사이드카와 git 기능을 없애고 **Pages 에 배포한 PWA 가 File System Access API 로 로컬 폴더를 직접 읽고 쓰는** 구조로 바꿨다. 이 절이 §0 · §3.4 · §4 · §9 · §10 · §18 의 서버·git 관련 내용보다 우선한다. 요구사항 R7(git)은 앱 범위에서 뺐다.
+Jay 혼자 쓰고 git 은 앱 밖에서 충분하다는 판단으로, 사이드카와 git 기능을 없애고 **Pages 에 배포한 PWA 가 File System Access API 로 로컬 폴더를 직접 읽고 쓰는** 구조로 바꿨다. 그 절들(§0 · §4 · §9 · §10 · §18)의 서버 · git 내용은 2026-12-10 지웠다. 요구사항 R7(git)은 앱 범위에서 뺐다.
 
 계기: 실행 파일처럼 보이지 않아 찾기 어렵고, 콘솔 창이 함께 뜨고, 릴리즈마다 손으로 패치해야 했다.
 
 | # | 결정 | 근거 |
 |---|---|---|
-| B1 | 호스팅: **Node 사이드카 → 정적 PWA** | §3.4 · §5 에서 뺀 이유(isomorphic-git 의 CRLF, `file://` 권한)가 git 제거와 https 배포로 사라졌다. 콘솔·프로세스 관리가 통째로 없어지고, 설치하면 시작 메뉴·전용 창·아이콘이 생긴다 |
+| B1 | 호스팅: **Node 사이드카 → 정적 PWA** | §5 D1 에서 FSA 를 뺀 이유(isomorphic-git 의 CRLF, `file://` 권한)가 git 제거와 https 배포로 사라졌다. 콘솔·프로세스 관리가 통째로 없어지고, 설치하면 시작 메뉴·전용 창·아이콘이 생긴다 |
 | B2 | 기준 브라우저: **Edge PWA** (Chrome 도 동작) | 실측(아래). Edge 는 `move()` 가 되고, Chrome 은 NotAllowedError |
 | B3 | 작업 공간 = 주 폴더 + 가져온 폴더, 핸들을 IndexedDB 에 주 폴더별로 저장. 경로 규칙 `@별칭/…` 은 그대로 | 트리·탭·bake 코드를 안 바꾼다. 폴더마다 포트로 나누던 레이아웃은 작업 공간 id 로 나눈다 |
 | B4 | 권한이 없으면 시작할 때 허용 화면. 클릭 한 번에 남은 폴더를 차례로 묻고, 브라우저가 막으면 다시 누른다 | 재부팅 뒤 권한이 풀려도 불편에 그치고 데이터 위험은 없다 |
@@ -869,11 +639,9 @@ U14 확인(dev + 내장 브라우저, OPFS 폴더를 작업 공간으로 Indexed
 
 `F6` 이 Edge 설치 앱 창에서 브라우저에 먼저 가로채이는지는 아직 못 봤다(TC-1809). 가로채이면 키를 바꾼다. 미리보기 전용 모드는 포커스를 받을 곳이 없어 K1 순환에서 편집기가 보이는 모드만 완전했다 — §24.7 X2 에서 미리보기가 포커스를 받게 했다.
 
-### 24.4 다음 묶음 (아직 안 함)
+### 24.4 다음 묶음
 
-1. ~~**스토어 경로별 구독**~~ — 끝(2026-11-17, §24.5). 전역 버전 하나를 모든 창이 구독해 키 하나에 앱 전체가 다시 그려지던 것.
-2. ~~**대화상자 · 알림 통일**~~ — 끝(2026-11-17, §24.6). `window.prompt` / `alert` / `confirm` 26곳을 앱 대화상자와 알림 줄로, 알림 네 갈래(배너 · 상태 글자 · notice · alert)를 한 규칙으로. 열 조작 확인 창은 알림 + 되돌리기로.
-3. ~~**남은 UX**~~ — 끝(2026-11-19, §24.7). **한 것**: 탭 제목 클릭 포커스, 미리보기 전용 모드 포커스, 빈 화면 안내와 갈 곳 없는 포커스, 새 파일 뒤 포커스 · 이름 바꾼 뒤 트리 커서, 떠 있는 창 뒤의 전역 단축키 막기, 팔레트 최근 순, 트리 펼침 상태 저장, 같은 트리로 다시 그리지 않기, 읽기 전용 폴더의 사전 차단, 중복 버튼 정리, 감시 없는 브라우저의 보조 표 다시 확인, 린트(oxlint). **안 한 것**: 증분 검증(P14) — 시간만 쟀다(X13). 넣을지는 Jay 가 정한다.
+세 묶음(스토어 경로별 구독 · 대화상자 · 알림 통일 · 남은 UX) 모두 끝 — §24.5 · §24.6 · §24.7.
 
 ### 24.5 스토어 경로별 구독 (2026-11-17, 2차 묶음 ①)
 
@@ -1007,7 +775,7 @@ X13 측정 — Node 22.18 · Ryzen 7 2700X, vitest 안에서 `setCell` → `deri
 
 ## 25. 훑어보기 (2026-11-19)
 
-문서를 열지 않고(또는 편집하면서) 렌더된 모습을 축소해 본다. Mac 의 훑어보기 · 미리보기 썸네일에서 온 생각(Jay). 계획 · 결정 과정 · 단계별 완료 메모 · 잰 숫자의 전체는 `PLAN-skim.md` 에 있고, 여기에는 확정된 결과만 적는다. 다섯 단계(A 공통 코어 → B 새 문서 창 · C 패널 · D 훑어보기 창 → E 폴더 격자)를 하위 세션이 워크트리에서 나눠 만들어 `main` 에 선형으로 합쳤다. 새 의존성은 없다.
+문서를 열지 않고(또는 편집하면서) 렌더된 모습을 축소해 본다. Mac 의 훑어보기 · 미리보기 썸네일에서 온 생각(Jay). 계획 문서 `PLAN-skim.md` 는 2026-12-10 지웠다 — 결정은 아래 SK 번호가 전부다. 다섯 단계(A 공통 코어 → B 새 문서 창 · C 패널 · D 훑어보기 창 → E 폴더 격자)를 하위 세션이 워크트리에서 나눠 만들어 `main` 에 선형으로 합쳤다. 새 의존성은 없다.
 
 | 쓰는 곳 | 무엇 | 여는 법 | 코드 |
 |---|---|---|---|
@@ -1873,7 +1641,7 @@ UI/UX 개편 C5(`docs/research/apple-uiux/ADOPT.md`, Jay 요청 2026-11-26). 마
 | # | 결정 | 근거 |
 |---|---|---|
 | SS1 | 마크다운 **분할** 모드에서만. 기본 **켜짐**, 앱 전체에 하나, 이 브라우저에 남긴다(`jaydocs.splitScrollSync`). 팔레트 **분할 보기: 스크롤 맞추기 켜기 / 끄기**(이름이 지금 상태를 따라간다). 키는 주지 않는다 | ADOPT C5 |
-| SS2 | 기준은 **각 칸 맨 위에 보이는 줄**(소수 줄). 줄 ↔ 위치는 훑어보기 패널과 같은 지도(`lib/skim/lineMap.ts`, 미리보기의 `data-line`) — 조각 사이는 고르게 나눈다. 켜져 있을 때만 미리보기가 `data-line` 을 찍는다 | 원문 높이와 렌더 높이는 비례하지 않는다(PLAN-skim SK7) |
+| SS2 | 기준은 **각 칸 맨 위에 보이는 줄**(소수 줄). 줄 ↔ 위치는 훑어보기 패널과 같은 지도(`lib/skim/lineMap.ts`, 미리보기의 `data-line`) — 조각 사이는 고르게 나눈다. 켜져 있을 때만 미리보기가 `data-line` 을 찍는다 | 원문 높이와 렌더 높이는 비례하지 않는다(SK7) |
 | SS3 | **사람이 만지는 쪽을 따른다** — 휠 · 누르기(스크롤 막대 포함) · 키가 들어온 쪽이 기준이다. 반대쪽에 맞춰 준 스크롤은 100ms 동안 되울림으로 보고 무시한다(편집기가 줄 높이를 재며 몇 px 고치는 것까지). 기준이 아닌 쪽이 되울림 아닌데 움직이면(목차 · 찾기로 뛰었다) 그쪽이 새 기준 | 시간만으로 막았더니 편집기에 포커스를 둔 채 미리보기를 굴릴 때 그 스크롤이 되울림으로 묻혔다(아래 56.1) |
 | SS4 | 미리보기의 지도는 내용 · 크기가 바뀔 때만 다시 잰다(ResizeObserver · MutationObserver — Mermaid · 그림이 늦게 그려져 높이가 바뀌어도). 다시 잰 뒤 기준 쪽에 다시 맞춘다. 글을 치면 기준은 편집기 — 편집기는 움직이지 않고 미리보기가 따라온다 | |
 | SS5 | 켜면 미리보기를 편집기에 바로 맞춘다. 끄면 두 칸이 그 자리에 선다 | |
@@ -2020,7 +1788,6 @@ UI/UX 개편 E1(`docs/research/apple-uiux/ADOPT.md`, Numbers 의 열 메뉴 · �
 - 그리드: Glide https://github.com/glideapps/glide-data-grid (IME #1175) · RevoGrid https://github.com/revolist/revogrid · react-datasheet-grid https://github.com/nick-keller/react-datasheet-grid (#340, #387) · react-data-grid #1702 · Handsontable 라이선스 https://handsontable.com/licensing · AG Grid clipboard https://www.ag-grid.com/react-data-grid/clipboard/ · MUI X clipboard https://mui.com/x/react-data-grid/clipboard/ · jspreadsheet CE #1724 · PapaParse https://www.papaparse.com/docs · csv-parse raw https://csv.js.org/parse/options/raw/
 - 전환(§20): 파일 이동 https://groups.google.com/a/chromium.org/g/blink-dev/c/ogS8CeyZ3n8/m/UyYqFPZVAAAJ · Pages 요금제 https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits · 파일 연결 https://learn.microsoft.com/microsoft-edge/progressive-web-apps-chromium/how-to/handle-files
 - 셸: FSA https://web.dev/articles/files/open-a-directory · 영구 권한 https://developer.chrome.com/blog/persistent-permissions-for-the-file-system-access-api · FileSystemObserver https://developer.mozilla.org/en-US/docs/Web/API/FileSystemObserver · isomorphic-git https://github.com/isomorphic-git/isomorphic-git · Tauri 요구사항 https://v2.tauri.app/start/prerequisites/ · 서명 https://v2.tauri.app/distribute/sign/windows/ · 단일 exe 크기 https://notes.billmill.org/dev_blog/2026/02/updated_SEA_benchmarks.html
-- git UI: @codemirror/merge https://github.com/codemirror/merge · diff2html https://github.com/rtfpessoa/diff2html · daff https://github.com/paulfitz/daff
 - 레이아웃: FlexLayout https://github.com/caplin/FlexLayout · dockview https://dockview.dev/ · react-resizable-panels https://github.com/bvaughn/react-resizable-panels
 - 결합 문법: Obsidian csv-table https://github.com/coddingtonbear/obsidian-csv-table · SilverBullet Live Queries https://v1.silverbullet.md/Live%20Queries · pandoc-placetable https://github.com/mb21/pandoc-placetable · MyST csv-table https://myst-parser.readthedocs.io/en/latest/syntax/tables.html · Obsidian Bases https://help.obsidian.md/bases/syntax · remark-directive https://github.com/remarkjs/remark-directive · GitHub CSV 렌더 https://docs.github.com/en/enterprise-server@2.19/github/managing-files-in-a-repository/rendering-csv-and-tsv-data
 - 게임 툴링: CastleDB https://github.com/ncannasse/castle · Luban https://github.com/focus-creative-games/luban · ExcelToUnity https://github.com/hnb-rabear/excel-to-unity · BakingSheet https://openupm.com/packages/com.cathei.bakingsheet/ · Table Schema https://datapackage.org/standard/table-schema/

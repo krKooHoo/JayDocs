@@ -1,5 +1,5 @@
 /**
- * 틀 썸네일의 배율 계산 (PLAN-skim SK1 · SK3). DOM 을 만지지 않는 순수 함수 — 재는 것은 `DocThumb` 이 한다.
+ * 틀 썸네일의 배율 계산 (DESIGN §25 SK1 · SK3). DOM 을 만지지 않는 순수 함수 — 재는 것은 `DocThumb` 이 한다.
  *
  * 문서는 "종이" 상자(너비 `PAGE_WIDTH`)에 그리고 `transform: scale()` 로 틀 너비에 맞춘다.
  * 내용이 틀보다 짧으면 키운다: 종이 상자를 `PAGE_WIDTH ÷ 배율` 로 좁히고 그만큼 더 크게 확대한다.

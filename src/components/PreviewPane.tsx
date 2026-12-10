@@ -562,7 +562,7 @@ function childClassName(children: ReactNode): string {
 }
 
 // ---------------------------------------------------------------- react-markdown 컴포넌트
-/** rich: Mermaid · tsv-view 를 실제로 그린다 · light: 상자로 대신한다 (PLAN-skim SK2 — 썸네일 격자가 표 · 그림을 한꺼번에 불러오지 않게) */
+/** rich: Mermaid · tsv-view 를 실제로 그린다 · light: 상자로 대신한다 (DESIGN §25 SK2 — 썸네일 격자가 표 · 그림을 한꺼번에 불러오지 않게) */
 export type MdWeight = 'rich' | 'light'
 
 /**
@@ -613,7 +613,7 @@ export function mdComponents(mdPath: string, weight: MdWeight = 'rich'): Compone
 // ---------------------------------------------------------------- 미리보기
 /**
  * `lines`: 최상위 조각에 원문 줄(`data-line`)을 찍는다 — 훑어보기 패널이 미리보기 전용 모드에서 스크롤 위치를 줄로 바꾸는 데 쓴다
- * (PLAN-skim SK7). 켜면 HTML 블록 · Mermaid · tsv-view 펜스가 `<div data-line>` 으로 한 겹 싸인다. 끄면(기본) DOM 은 전과 같다.
+ * (DESIGN §25 SK7). 켜면 HTML 블록 · Mermaid · tsv-view 펜스가 `<div data-line>` 으로 한 겹 싸인다. 끄면(기본) DOM 은 전과 같다.
  */
 export function PreviewPane({ path, lines = false }: { path: string; lines?: boolean }) {
   useDocVersion(path)

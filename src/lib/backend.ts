@@ -7,7 +7,7 @@ export interface TreeEntry {
   mount?: MountInfo
 }
 
-/** 가져온 폴더 (PLAN-folder-import). 앱 경로는 `@별칭/…` */
+/** 가져온 폴더 (DESIGN §18). 앱 경로는 `@별칭/…` */
 export interface MountInfo {
   alias: string
   /** 폴더 이름. 브라우저는 절대 경로를 알려 주지 않는다 */

@@ -13,7 +13,7 @@ import { store } from '../store/documents'
 import './QuickLook.css'
 
 /**
- * 훑어보기 창 (PLAN-skim Phase D · SK11). 트리 커서의 항목을 열지 않고 트리 오른쪽에 크게 보여 준다.
+ * 훑어보기 창 (DESIGN §25 Phase D · SK11). 트리 커서의 항목을 열지 않고 트리 오른쪽에 크게 보여 준다.
  *
  * - 틀(`QuickLook`)과 내용이 나뉜다: 파일이면 `QuickLookFile`(DocFileView, rich, inert), 폴더면 `QuickLookFolder`.
  * - 포커스는 트리에 남는다. 열고 닫기 · 키는 트리(FileTree)가 한다 — 이 창은 그리기와 스크롤만.
@@ -351,7 +351,7 @@ const FAR_MARGIN = '300% 0px'
 const pathOf = (e: IntersectionObserverEntry) => (e.target as HTMLElement).dataset.path ?? ''
 
 /**
- * 폴더 훑어보기 (PLAN-skim Phase E · SK12, 보기 · 정렬은 DESIGN §51) — 바로 아래 항목의 썸네일 격자 또는 목록.
+ * 폴더 훑어보기 (DESIGN §25 Phase E · SK12, 보기 · 정렬은 DESIGN §51) — 바로 아래 항목의 썸네일 격자 또는 목록.
  *
  * - 문서는 `DocThumb`(light), 하위 폴더는 폴더 카드(안의 폴더 · 문서 수).
  * - 화면 가까이 온 카드만 썸네일을 그린다(읽기도 그때). 멀어지면 빈 틀로 돌린다 — `NEAR_MARGIN` · `FAR_MARGIN`.

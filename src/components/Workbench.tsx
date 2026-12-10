@@ -197,7 +197,7 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
    * 이제 그 렌더가 없으니 모델이 바뀔 때 활성 문서를 state 로 받아, 그것이 달라질 때만 다시 그린다.
    */
   const [activeDoc, setActiveDoc] = useState<string | null>(() => activePath())
-  /** 문서 창의 수 (훑어보기 패널은 하나일 때만 보인다 — PLAN-skim SK6). 레이아웃이 바뀔 때 세고, 수가 달라질 때만 다시 그린다 */
+  /** 문서 창의 수 (훑어보기 패널은 하나일 때만 보인다 — DESIGN §25 SK6). 레이아웃이 바뀔 때 세고, 수가 달라질 때만 다시 그린다 */
   const [paneCount, setPaneCount] = useState(() => countDocPanes(model))
   const onActiveDocChange = p.onActiveDocChange
   useEffect(() => { onActiveDocChange?.(activeDoc) }, [activeDoc, onActiveDocChange])

@@ -1,5 +1,5 @@
 /**
- * 렌더된 마크다운의 최상위 조각마다 원문 줄 번호를 찍는 rehype 플러그인 (PLAN-skim SK5).
+ * 렌더된 마크다운의 최상위 조각마다 원문 줄 번호를 찍는 rehype 플러그인 (DESIGN §25 SK5).
  *
  * react-markdown 의 `rehypePlugins` 에 넣는다:
  *

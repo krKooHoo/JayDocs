@@ -1,7 +1,7 @@
 import type { Eol, TsvRow, TsvTable } from './model'
 
 /**
- * CSV (RFC 4180) ↔ 표. 셀 모델은 TSV 와 같고 (PLAN-folder-import F8) 왕복 규칙도 같다 —
+ * CSV (RFC 4180) ↔ 표. 셀 모델은 TSV 와 같고 (DESIGN §18 F8) 왕복 규칙도 같다 —
  * 고치지 않은 레코드는 원문(raw) 그대로, 고친 레코드만 다시 조립한다.
  *
  * - 구분자는 쉼표. `"` 로 시작하는 칸은 따옴표 칸 — 안의 `""` 는 `"`, 쉼표·줄바꿈도 글자다.
