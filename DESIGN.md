@@ -1781,6 +1781,31 @@ UI/UX 개편 E1(`docs/research/apple-uiux/ADOPT.md`, Numbers 의 열 메뉴 · �
 - 자동화의 `Ctrl+Alt+-` 가 그리드에 닿지 않아 행 삭제는 팔레트로만 봤다(같은 처리를 탄다). `Alt+↑/↓` · `Shift+Alt+↓` 를 막는 것은 같은 `rowOp` 분기라 따로 누르지 않았다.
 - 실제 마우스로 `▾` 에 올리기(투명 → 보임), 오른쪽 클릭으로 연 메뉴, 같은 문서를 분할한 두 창의 서로 다른 보기, tsv-view · diff 에서 숨은 행으로 가기, 열 조작 뒤 보기가 따라가는 것(단위 테스트만), Mac · Edge 앱 · 실제 폴더.
 
+## 63. 파일 트리에서 파일 복제 (2026-12-10)
+
+Jay 요청(PLAN-2026-12 §2). 템플릿처럼 쓰는 문서를 복제해 이름만 바꾸려고. 원칙 확인: 1 맞음(키 · 팔레트 · 맥락 메뉴), **4 주의** — "파일을 옮기거나 복사하게 만들지 않는다" 는 *앱이 강제하는* 복사다. 사용자가 고른 복제는 어긋나지 않고, 쓰기 가능한 가져온 폴더에서도 된다. 7 맞음(바이트 그대로 — 인코딩 · EOL · BOM 보존). 2 · 3 · 5 · 6 상관없음.
+
+| # | 결정 | 근거 |
+|---|---|---|
+| D1 | 트리 커서의 **파일**을 같은 폴더에 복제. 이름은 `이름 복사본.md` → 있으면 `이름 복사본 2.md` · `3` …(대소문자 무시). **복사본을 다시 복제하면** 꼬리를 떼고 다음 번호 — `이름 복사본.md` → `이름 복사본 2.md`(`복사본 복사본` 이 아니다). 확장자 없는 이름은 끝에 붙인다. 묻지 않는다 | Finder 의 "복사본" 과 같다. `F2` 로 바로 바꿀 수 있다. 복제 뒤 커서가 복제본에 있어 `Ctrl+D` 를 두 번 누르면 `복사본` · `복사본 2` 가 된다 |
+| D2 | 키 **`Ctrl+D`**(트리에 포커스, 한글 자판이어도 `code`). 브라우저 북마크는 막는다. 팔레트 **파일 트리: 커서 항목 복제**(`treeDuplicate`), 맥락 메뉴(이름 바꾸기 다음) — 파일이고 쓸 수 있는 곳에서만 | Finder ⌘D. 편집기 `Ctrl+D`(같은 단어) · 그리드 `Ctrl+D`(아래로 채우기)와 같은 가족(단축키 규칙 5) |
+| D3 | 복제 뒤 트리 커서는 **복제본**으로, 알림 "복제함: 이름 복사본.md — 이름 바꾸기 F2". 열지는 않는다 | 포커스 예측(원칙 1). 복제의 목적은 보통 바로 이름을 바꾸는 것 |
+| D4 | `Backend.copy(from, to)` — `getFile()` 의 File 을 그대로 `createWritable()` 에 쓴다. `read`+`write` 로 하지 않는다. 대상은 이름 목록으로 검사하고(대소문자 무시) 있으면 `CopyTargetExistsError`. 쓴 뒤 크기를 맞춰 보고, 실패하면 만든 파일을 지운다. 끝에 `emit({ event: 'rename' })` | 원칙 7 — `write` 는 UTF-8 이 아닌 파일을 막고, 글로 거치면 BOM · EOL 이 바뀔 수 있다. CP949 파일도 그대로 복제된다 |
+| D5 | **폴더는 하지 않는다**(Jay 결정 — 알림 "폴더는 복제할 수 없습니다"). 가져온 폴더의 루트(`@별칭`)도 폴더라 같은 알림. 파일 하나만 가져온 곳 · 읽기 전용은 기존 알림(§24.7 X9)으로 대화상자 없이 막고, 백엔드도 거부한다 | 재귀 복사 · 큰 폴더 · 겹침 검사가 따로 필요하다 |
+| D6 | **저장 안 한 문서는 막는다**(알림 "복제하기 전에 먼저 저장하세요") | 디스크의 바이트를 복사하니 고친 내용이 빠진다 — 이름 바꾸기와 같은 규칙 |
+| D7 | 이름은 트리(문서 형식만)로 고른다. 트리에 안 보이는 같은 이름(가져온 폴더의 잘린 트리 등)은 백엔드가 거부하고 앱이 다음 이름으로 다시 한다(50번까지) | 마지막 판단은 백엔드 |
+
+코드: `lib/fsa/names.ts`(`copyName` — 순수 함수) · `names.test.ts`, `lib/backend.ts`(`copy` · `CopyTargetExistsError`), `lib/fsa/fsaBackend.ts`(`copy`, `writeAll` 이 Blob 도 받는다) · `fsaBackend.test.ts` · `fake.ts`(쓰기가 Blob 도 받는다), `App.tsx`(`duplicate`), `FileTree.tsx`(`Ctrl+D` · 명령 `treeDuplicate`), `Workbench.tsx`(prop 전달), `lib/contextMenu.ts`(트리 파일 메뉴), `shortcuts-table.mjs`(파일 트리 그룹 `Ctrl+D` 줄, `palette: 'treeDuplicate'`).
+
+### 63.1 확인한 것
+
+`npx tsc -b` · `npm test`(685 통과) · `npm run build` · `npm run lint`(새 경고 없음). 단위 테스트: 이름 규칙(복사본 · 2 · 3, 대소문자, 복사본의 복제, 확장자 없음 · 점 여럿), `copy`(BOM · CRLF · EUC-KR 바이트 동일, 원본 그대로, `rename` 알림, 대상 있음 · 같은 경로 · 폴더 · 없는 파일 거부, 쓰기 실패 뒤 파일 남지 않음, 쓰기 가능한 가져온 폴더, 읽기 전용 · `@별칭` 루트 · 파일 하나만 가져온 곳 거부), 맥락 메뉴 자리.
+
+### 63.2 확인하지 못한 것 (TESTCASES §57)
+
+- 내장 브라우저 화면 확인(`?opfs` 의 `개요.md` → `Ctrl+D` 두 번 · 맥락 메뉴 · 팔레트 · `@별칭` 루트 거부) — 브라우저 창 승인이 나지 않아 아직 못 봤다.
+- 실제 폴더의 CP949 파일 바이트, Edge 앱 · Mac 에서 트리 `Ctrl+D` 가 북마크 창을 띄우지 않는지.
+
 ## 15. 출처
 
 - 기성품: VS Code mermaid 확장 https://github.com/mjbvz/vscode-markdown-mermaid · Edit CSV https://github.com/janisdd/vscode-edit-csv · SilverBullet https://docs.silverbullet.md/CHANGELOG · Obsidian 메모리 보고 https://forum.obsidian.md/t/question-about-obsidian-software-performance/75588

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { backend, ConflictError, setBackend, type MountInfo, type RootDetail, type TreeEntry } from './lib/backend'
+import { backend, ConflictError, CopyTargetExistsError, setBackend, type MountInfo, type RootDetail, type TreeEntry } from './lib/backend'
 import { FsaBackend } from './lib/fsa/fsaBackend'
 import { currentWorkspaceId, listWorkspaces, queryRoot, saveWorkspace, setCurrentWorkspace, touchWorkspace, type Workspace as WorkspaceData } from './lib/fsa/workspace'
 import { guessPath } from './lib/localPath'
@@ -31,6 +31,7 @@ import { NoticeHost } from './components/NoticeHost'
 import { askConfirm, askText, dialogOpen } from './lib/dialogs'
 import { dismissAllNotices, dismissNotice, noticeList, notify, notifyError } from './lib/notices'
 import { checkEntryPath, cleanEntryPath, nameStemRange } from './lib/names'
+import { copyName } from './lib/fsa/names'
 import { openAtLine, openPath, requestCell, requestLine, setTreeCursor, type LineTarget } from './lib/nav'
 import { headingsOf, parseQuickOpen, tsvColumnAt } from './lib/quickOpen'
 import { matchScore } from './lib/match'
@@ -555,6 +556,37 @@ function Workspace({ layoutId }: { layoutId: string }) {
     setTreeCursor(moved.to)
   }, [refreshTree, layoutId])
 
+  /**
+   * 파일 복제 (DESIGN §63). 같은 폴더에 `이름 복사본.md` — 묻지 않는다(F2 로 바로 바꾼다). 트리 커서는 복제본으로, 열지 않는다.
+   * 디스크의 바이트를 복사하니 저장 안 한 변경은 들어가지 않는다 — 이름 바꾸기처럼 먼저 저장하게 한다
+   */
+  const duplicate = useCallback(async (path: string, isDir: boolean) => {
+    if (isDir) { notifyError('폴더는 복제할 수 없습니다 — 파일만 복제합니다', { key: FILE_NOTICE }); return }
+    if (blockedReadOnly(path, '복제할')) return
+    if (store.isDirty(path)) { notifyError('복제하기 전에 먼저 저장하세요', { items: [path], key: FILE_NOTICE }); return }
+    const dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
+    const name = path.slice(dir ? dir.length + 1 : 0)
+    // 트리에 안 보이는 같은 이름(가져온 폴더의 잘린 트리 등)은 백엔드가 거부한다 — 다음 이름으로 다시
+    const tried = new Set<string>()
+    const taken = (lower: string) => tried.has(lower) || pathTaken(dir ? `${dir.toLowerCase()}/${lower}` : lower)
+    for (let i = 0; i < 50; i++) {
+      const copy = copyName(name, taken)
+      const to = dir ? `${dir}/${copy}` : copy
+      try {
+        await backend().copy(path, to)
+      } catch (e) {
+        if (e instanceof CopyTargetExistsError) { tried.add(copy.toLowerCase()); continue }
+        notifyError(`복제하지 못했습니다: ${(e as Error).message}`, { key: FILE_NOTICE })
+        return
+      }
+      await refreshTree()
+      setTreeCursor(to)
+      notify(`복제함: ${copy} — 이름 바꾸기 ${keysOf('treeRename') ?? 'F2'}`, { key: FILE_NOTICE })
+      return
+    }
+    notifyError('복제하지 못했습니다: 쓸 수 있는 이름을 찾지 못했습니다', { key: FILE_NOTICE })
+  }, [refreshTree])
+
   const remove = useCallback(async (path: string, isDir: boolean) => {
     const blocked = () => {
       const dirty = dirtyUnder(path, isDir)
@@ -1011,6 +1043,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
             onNewFolder={(d) => void newFolder(d)}
             onRename={(path, isDir) => void rename(path, isDir)}
             onDelete={(path, isDir) => void remove(path, isDir)}
+            onDuplicate={(path, isDir) => void duplicate(path, isDir)}
             onRootAction={rootAction}
             onActiveDocChange={onActiveDocChange}
           />

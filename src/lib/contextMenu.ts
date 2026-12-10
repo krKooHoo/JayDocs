@@ -145,7 +145,9 @@ export function treeContextIds(s: TreeSpot): string[] {
   const change = s.writable ? ['treeRename'] : []
   const del = s.writable ? ['treeDelete'] : []
   if (s.isDir) return ['quickLook', 'quickLookFolder', 'treePin', ...make, ...change, 'treeCopyPath', ...del, ...TREE_TAIL]
-  return ['openTreeCursorSide', 'quickLook', 'treePin', ...change, 'treeCopyPath', ...make, ...del, ...TREE_TAIL]
+  // 복제 (DESIGN §63) — 파일만, 쓸 수 있는 곳에서만 (파일 하나만 가져온 곳은 새 파일을 만들 수 없다)
+  const dup = s.writable && !s.fileMount ? ['treeDuplicate'] : []
+  return ['openTreeCursorSide', 'quickLook', 'treePin', ...change, ...dup, 'treeCopyPath', ...make, ...del, ...TREE_TAIL]
 }
 
 const VIEW_IDS: Record<MarkdownSpot['mode'], string> = { source: 'viewSource', hybrid: 'viewHybrid', split: 'viewSplit', preview: 'viewPreview' }
