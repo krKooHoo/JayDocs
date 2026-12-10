@@ -57,6 +57,11 @@ function indexEntries(entries: TreeEntry[], out = new Map<string, TreeEntry>()) 
   return out
 }
 
+/** 이 항목 아래(자기 포함)에 파일이 있는가 */
+function hasFile(e: TreeEntry): boolean {
+  return e.type === 'file' || (e.children?.some(hasFile) ?? false)
+}
+
 function allDirs(entries: TreeEntry[], out: string[] = []) {
   for (const e of entries) if (e.type === 'dir') { out.push(e.path); allDirs(e.children ?? [], out) }
   return out
@@ -155,6 +160,8 @@ export function FileTree(p: Props) {
 
   // 가져온 폴더 (트리 맨 위 단계의 `@별칭` 노드). 새로 가져온 폴더는 그 루트를 펼쳐 보여 준다
   const mounts = useMemo(() => new Map(p.entries.filter((e) => e.mount).map((e) => [e.mount!.alias, e.mount!])), [p.entries])
+  /** 주 폴더(가져온 폴더 제외)에 문서 파일이 하나도 없다 — 빈 하위 폴더만 있어도 참 (DESIGN §35 EM6) */
+  const primaryEmpty = useMemo(() => !p.entries.some((e) => !e.mount && hasFile(e)), [p.entries])
   const seenMounts = useRef<Set<string> | null>(null)
   useEffect(() => {
     if (!initialized) return
@@ -674,10 +681,11 @@ export function FileTree(p: Props) {
         }}
         onBlur={(ev) => { if (quickLook) onFocusLeave(ev.relatedTarget as Element | null) }}
       >
-        {p.entries.length === 0 && (
-          // 빈 문서 폴더 (DESIGN §35): 무엇을 할 수 있는지 키와 함께. 단추는 Tab 순서에 넣지 않는다 — 키보드는 적힌 키로
+        {primaryEmpty && !filtering && (
+          // 빈 문서 폴더 (DESIGN §35 EM3 · EM6): 무엇을 할 수 있는지 키와 함께. 단추는 Tab 순서에 넣지 않는다 — 키보드는 적힌 키로.
+          // 주 폴더에 문서가 없으면 보인다 — 가져온 폴더(@별칭)와 빈 하위 폴더가 트리에 있어도. 그 항목들은 안내 아래에 그대로
           <div className="tree-empty">
-            <p>{DOC_EXTS_LABEL} 파일이 없습니다</p>
+            <p>문서 폴더에 {DOC_EXTS_LABEL} 파일이 없습니다</p>
             <button tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => p.onNewFile('')}>새 문서 <kbd>{keysOf('newFile')}</kbd></button>
             <button tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => runCommand('importFolder')}>가져오기 <kbd>{keysOf('importFolder')}</kbd></button>
             <p className="tree-empty-hint">파일 탐색기에서 폴더 · 파일을 여기로 끌어다 놓아도 됩니다</p>

@@ -185,6 +185,8 @@ const OVERLAY_COMMAND: Partial<Record<NonNullable<Overlay>['kind'], string>> = {
 /** 찾아보는 창(팔레트 · 파일 검색 · 도움말)끼리는 서로의 키로 바로 넘어간다. 입력을 받는 창(가져오기 · 폴더 정보 · 연결 도우미)에서는 안 넘어간다 */
 const LOOKUP_OVERLAYS = new Set(['palette', 'files', 'help', 'search'])
 const LOOKUP_COMMANDS = new Set(['palette', 'fileSearch', 'help', 'searchContent'])
+/** 창이 받지 않은 Ctrl+F · Ctrl+H 를 보낼 활성 문서의 명령 — 앞의 것부터 되는 것 하나 (DESIGN §45 RP5) */
+const FIND_FALLBACK: Record<string, readonly string[]> = { 'Ctrl+F': ['editorFind', 'gridFind'], 'Ctrl+H': ['editorReplace', 'gridReplace'] }
 
 /** 가져온 폴더 목록에서 화면이 쓰는 값만 — 같은지 볼 때 (안의 파일 목록은 뺀다) */
 function mountsKey(mounts: readonly (MountInfo & { error?: string | null })[]) {
@@ -823,7 +825,16 @@ function Workspace({ layoutId }: { layoutId: string }) {
       const combo = comboFromEvent(e)
       if (!combo) return
       const id = commandByCombo.get(combo)
-      if (!id) return
+      if (!id) {
+        // 찾기 · 바꾸기 폴백 (DESIGN §45 RP5): 편집기 · 그리드 · 트리가 받지 않은 자리(미리보기 전용 창 · 경로 막대 · 빈 창 · 표 칸 편집 …)의
+        // Ctrl+F · Ctrl+H 는 활성 문서의 찾기 · 바꾸기로 보낸다. Ctrl+H 는 보낼 문서가 없어도 삼킨다 — 브라우저의 방문 기록이 열리지 않게
+        const fallback = FIND_FALLBACK[combo]
+        if (!fallback) return
+        const swallow = combo === 'Ctrl+H'
+        if (dialogOpen() || overlayRef.current) { if (swallow) e.preventDefault(); return }
+        if (fallback.some((cid) => runCommand(cid)) || swallow) e.preventDefault()
+        return
+      }
       // 앱 대화상자가 떠 있으면 명령을 돌리지 않는다 (뒤에서 저장 · 창 이동이 일어나지 않게).
       // 키는 삼킨다 — 안 그러면 Ctrl+S · Ctrl+P 가 브라우저의 저장 · 인쇄 창을 띄운다
       if (dialogOpen()) { e.preventDefault(); return }
