@@ -157,11 +157,11 @@ describe('edits', () => {
     expect(e.rows.length).toBe(6)
     expect(serializeTsv(e)).toBe(src + '\n\t\nF\t')
   })
-  it('붙여넣기: 너비를 넘는 열은 잘린다', () => {
-    const { table, clippedCols, addedRows } = pasteBlock(t, 3, 1, [['x', 'y', 'z'], ['p', 'q', 'r']])
-    expect(clippedCols).toBe(2)
+  it('붙여넣기: 너비를 넘는 열은 끝에 늘린다 (DESIGN §64)', () => {
+    const { table, addedCols, addedRows } = pasteBlock(t, 3, 1, [['x', 'y', 'z'], ['p', 'q', 'r']], { typeRow: 0 })
+    expect(addedCols).toBe(2)
     expect(addedRows).toBe(1)
-    expect(serializeTsv(table)).toBe('#string\tbyte\nKey\tN\nA\t1\nB\tx\n\tp')
+    expect(serializeTsv(table)).toBe('#string\tbyte\tstring\tstring\nKey\tN\t\t\nA\t1\t\t\nB\tx\ty\tz\n\tp\tq\tr')
   })
 })
 

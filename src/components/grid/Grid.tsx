@@ -884,17 +884,21 @@ export const Grid = forwardRef<GridHandle, GridProps>(function Grid(p, ref) {
     }
     const r = g.r1
     const c = g.c1
-    const preview = pasteBlock(table, r, c, block)
-    if (rowView && preview.addedRows) { onNotice(VIEW_PASTE_BLOCKED); return }
-    onEdit((t) => pasteBlock(t, r, c, block).table)
+    // Sheets · Excel 에서 복사한 것은 평문 TSV 로 온다. 표보다 넓으면 끝에 열을 늘린다 — 표 붙여넣기와 같은 규칙 (DESIGN §64)
+    const opts = { typeRow: schema.typed ? 0 : -1 }
+    const preview = pasteBlock(table, r, c, block, opts)
+    // 정렬 · 필터 중에는 행 · 열이 늘어나는 붙여넣기를 하지 않는다 (DESIGN §61 · §64)
+    if (rowView && (preview.addedRows || preview.addedCols)) { onNotice(VIEW_PASTE_BLOCKED); return }
+    onEdit((t) => pasteBlock(t, r, c, block, opts).table)
     const cols = Math.max(...block.map((l) => l.length))
     const notes = [`${block.length}×${cols} 붙여넣음`]
+    // 행이 있는 표에 열이 늘면 모든 행이 다시 조립된다 (DESIGN §24.6 N6)
+    if (preview.addedCols) notes.push(table.rows.length > 0 ? `열 ${preview.addedCols}개 추가 (모든 행이 다시 조립되어 git diff 에 전체 행이 나옵니다)` : `열 ${preview.addedCols}개 추가`)
     if (preview.addedRows) notes.push(`행 ${preview.addedRows}개 추가`)
-    if (preview.clippedCols) notes.push(`열 ${preview.clippedCols}개는 표 너비를 넘어 잘림`)
-    onNotice([...notes, ...cleanNote()].join(' · '))
+    onNotice([...notes, ...cleanNote()].join(' · '), { undo: preview.addedCols > 0 })
     // 붙인 블록을 선택 상태로
     setAnchor({ r, c })
-    onActiveChange({ r: Math.min(r + block.length - 1, Math.max(maxR, r + block.length - 1)), c: Math.min(maxC, c + cols - 1) })
+    onActiveChange({ r: r + block.length - 1, c: c + cols - 1 })
   }
 
   // ---- 마우스 (이벤트 위임)

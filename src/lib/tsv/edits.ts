@@ -204,27 +204,35 @@ export function seedHeaderTable(t: TsvTable, width = 3): TsvTable {
   return withRows(t, [emptyRow(w), emptyRow(w)], w)
 }
 
-/** 붙여넣기: 블록을 (r, c) 에 놓는다. 열이 넘치면 잘라 내고 잘린 열 수를 알린다 */
+/**
+ * 붙여넣기(평문 TSV — Sheets · Excel 에서 복사한 것): 블록을 (r, c) 에 놓는다. 되돌리기 한 번에 들어가도록 표 하나로 돌려준다.
+ * 열이 모자라면 끝에 늘리고(타입 행이 있으면 새 열 타입은 string — pasteHeadedBlock 과 같은 규칙), 행이 모자라면 아래에 늘린다.
+ * 잘라 내지 않는다 (DESIGN §64). 머리글 행 · 타입 행에 붙여도 값만 놓는다
+ */
 export function pasteBlock(
   t: TsvTable,
   r: number,
   c: number,
   block: readonly (readonly string[])[],
-): { table: TsvTable; clippedCols: number; addedRows: number } {
-  let clippedCols = 0
+  opts: { typeRow: number } = { typeRow: -1 },
+): { table: TsvTable; addedCols: number; addedRows: number } {
+  const w = Math.max(0, ...block.map((line) => line.length))
+  let table = t
+  let addedCols = 0
+  if (c + w > t.width) {
+    addedCols = c + w - t.width
+    table = insertColumns(table, t.width, addedCols)
+    if (opts.typeRow >= 0 && opts.typeRow < table.rows.length) {
+      table = setCells(table, Array.from({ length: addedCols }, (_, i) => ({ r: opts.typeRow, c: t.width + i, v: 'string' })))
+    }
+  }
   const edits: CellEdit[] = []
   for (let i = 0; i < block.length; i++) {
     const line = block[i]
-    for (let j = 0; j < line.length; j++) {
-      if (c + j >= t.width) {
-        clippedCols = Math.max(clippedCols, c + j - t.width + 1)
-        continue
-      }
-      edits.push({ r: r + i, c: c + j, v: line[j] })
-    }
+    for (let j = 0; j < line.length; j++) edits.push({ r: r + i, c: c + j, v: line[j] })
   }
   const addedRows = Math.max(0, r + block.length - t.rows.length)
-  return { table: setCells(t, edits), clippedCols, addedRows }
+  return { table: setCells(table, edits), addedCols, addedRows }
 }
 
 export interface HeadedPaste {
