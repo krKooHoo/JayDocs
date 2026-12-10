@@ -824,7 +824,7 @@ X13 측정 — Node 22.18 · Ryzen 7 2700X, vitest 안에서 `setCell` → `deri
 
 잰 값(개발 빌드 · OPFS · 가려진 내장 브라우저, 문서 300개 · 7.8 MB · 500 KB 표 12개 포함): 창은 32~35ms 에 뜨고 첫 화면 33장은 약 480ms, 썸네일 하나는 10~19ms 라 큰 파일이 섞여도 멎지 않았다. 그래서 큰 표의 앞부분만 읽는 옵션은 넣지 않았다(표는 60행만 그리지만 읽고 파싱하는 것은 파일 전체다).
 
-**이 브라우저에 남는 사용자 설정**(2026-11-20 에 훑어 확인 — 전부 localStorage, 리포 · 문서 폴더에는 아무것도 쓰지 않는다): 탭 · 분할 · 트리 너비(`jaydocs.layout.v1:<작업 공간>`), 트리 펼침(`jaydocs.tree.expanded:<작업 공간>`), 표의 열 너비(`jaydocs.colw:<경로>`), 마크다운 보기 모드(`jaydocs.mdmode:<경로>`), 테마(`jaydocs.theme`), 최근 명령 · 파일(`jaydocs.recent.*`), 훑어보기 패널 켬 · 너비(`jaydocs.skim.on` · `jaydocs.skim.width`), 훑어보기 창 크기 · 배율(`jaydocs.quicklook`), 이름 바꾸기 · 옮기기 기록(`jaydocs.renames:<작업 공간>` — 그림을 예전 경로에서 가져올 때, §65), 분할 보기 편집 위치 표시 켬(`jaydocs.splitCursorMark`, §66). 사용자가 끌어서 바꿀 수 있는 크기 가운데 저장되지 않는 것은 없다. 분할 보기 모드의 편집기 : 미리보기 비율은 끌어서 바꾸는 기능 자체가 없다(반반 고정).
+**이 브라우저에 남는 사용자 설정**(2026-11-20 에 훑어 확인 — 전부 localStorage, 리포 · 문서 폴더에는 아무것도 쓰지 않는다): 탭 · 분할 · 트리 너비(`jaydocs.layout.v1:<작업 공간>`), 트리 펼침(`jaydocs.tree.expanded:<작업 공간>`), 표의 열 너비(`jaydocs.colw:<경로>`), 마크다운 보기 모드(`jaydocs.mdmode:<경로>`), 테마(`jaydocs.theme`), 최근 명령 · 파일(`jaydocs.recent.*`), 훑어보기 패널 켬 · 너비(`jaydocs.skim.on` · `jaydocs.skim.width`), 훑어보기 창 크기 · 배율(`jaydocs.quicklook`), 이름 바꾸기 · 옮기기 기록(`jaydocs.renames:<작업 공간>` — 그림을 예전 경로에서 가져올 때, §65), 분할 보기 편집 위치 표시 켬(`jaydocs.splitCursorMark`, §66), Vim 모드(`jaydocs.vim`, §62). 사용자가 끌어서 바꿀 수 있는 크기 가운데 저장되지 않는 것은 없다. 분할 보기 모드의 편집기 : 미리보기 비율은 끌어서 바꾸는 기능 자체가 없다(반반 고정).
 
 ### 25.5 확인하지 못한 것 (TESTCASES §19)
 
@@ -1780,6 +1780,34 @@ UI/UX 개편 E1(`docs/research/apple-uiux/ADOPT.md`, Numbers 의 열 메뉴 · �
 
 - 자동화의 `Ctrl+Alt+-` 가 그리드에 닿지 않아 행 삭제는 팔레트로만 봤다(같은 처리를 탄다). `Alt+↑/↓` · `Shift+Alt+↓` 를 막는 것은 같은 `rowOp` 분기라 따로 누르지 않았다.
 - 실제 마우스로 `▾` 에 올리기(투명 → 보임), 오른쪽 클릭으로 연 메뉴, 같은 문서를 분할한 두 창의 서로 다른 보기, tsv-view · diff 에서 숨은 행으로 가기, 열 조작 뒤 보기가 따라가는 것(단위 테스트만), Mac · Edge 앱 · 실제 폴더.
+
+## 62. Vim 모드 (2026-12-10)
+
+Jay 요청(2026-12-10, PLAN-2026-12 §1). 모든 CodeMirror 편집기에 Vim 키를 켜고 끈다. 원칙 확인: 1 맞음(키보드 편집의 끝판. 켜고 끄기는 팔레트 — 드문 동작이라 키는 주지 않는다, 단축키 규칙 2), 2 주의 → V2(켤 때만 불러온다), 6 맞음(Mac · Windows 같은 키맵), 3 · 4 · 5 · 7 상관없음(설정은 브라우저에만, 파일에는 아무것도 쓰지 않는다).
+
+| # | 결정 | 근거 |
+|---|---|---|
+| V1 | `@replit/codemirror-vim`(CM6 의 표준 Vim 구현, 6.4)을 쓴다. 자작하지 않는다 | 모션 · 오퍼레이터 · 레지스터 · `:` 명령을 다시 만드는 일이다 |
+| V2 | **켤 때만 불러온다** — `import()` 로 따로 청크(빌드에서 약 120 KB, gzip 전). 꺼져 있으면 시작 시간 · 첫 번들(vendor · index)에 0. 켜져 있는 채로 앱을 열면 편집기는 Vim 없이 먼저 뜨고, 불러오면 열린 편집기 전부에 붙는다 | 원칙 2. 코드 색 언어 · Mermaid 와 같은 방식(§27) |
+| V3 | 팔레트 **Vim 모드 켜기 / 끄기**(이름이 지금 상태를 따라간다). 키 없음(Jay 결정). 앱 전체에 하나, 이 브라우저에 남긴다(`jaydocs.vim`), 기본 꺼짐. 켤 때 알림 "Vim 모드를 켰습니다 — Esc 로 Normal …", 불러오지 못하면(오프라인 · 첫 방문) 꺼진 채로 두고 오류 알림 | 켜고 끄기는 하루 한 번도 안 한다 |
+| V4 | 모든 CodeMirror 편집기 — `.md`(소스 · 하이브리드 · 분할), `.txt`, `.json`. 읽기 전용 편집기도(모션 · 검색만 된다). **그리드 · 하이브리드 표 칸(textarea) · 대화상자 칸은 아니다** | 편집기 설정이 한 곳(`baseExtensions`)이다. 표 칸은 CM 이 아니다 |
+| V5 | `Compartment` 하나(`vimComp`)를 `baseExtensions` **맨 앞**에 둔다. 켜고 끌 때 열린 편집기 전부를 `reconfigure`(`MarkdownPane` 이 `onVimMode` 구독 — 보이지 않는 문자 `invComp` 와 같은 꼴). 커서 · 되돌리기 이력은 남는다 | 열린 탭을 다시 열지 않게 |
+| V6 | Vim 은 **모든 키맵보다 앞에**(패키지 요구 — 키맵 처리기가 먼저면 방향키 · Backspace 를 키맵이 가져간다). 그 앞에 **앱 키 처리기** 하나: `Ctrl+S` · `Ctrl+F` · `Ctrl+H`(Mac ⌘)는 Vim 에게 주지 않고 편집기 키맵에 넘긴다(`runScopeHandlers`) — 저장 · 찾기 · 바꾸기. 키맵이 받지 않으면(읽기 전용의 `Ctrl+S`) Vim 도 건너뛰고 전역 키 처리기로. `:w` 도 저장(`CodeMirror.commands.save` → 그 편집기의 `vimSave` facet). `Ctrl+Shift+P` 처럼 Shift · Alt 가 붙은 앱 키는 Vim 이 받지 않아 그대로 전역으로 간다. **Normal 모드의 다른 Ctrl 키는 Vim 의 뜻** — `Ctrl+D` · `Ctrl+U`(반 쪽) · `Ctrl+R`(다시 실행) · `Ctrl+V`(블록 선택) · `Ctrl+A` · `Ctrl+X`(숫자) · `Ctrl+O` · `Ctrl+I`(점프). Insert 모드에서 Vim 이 받는 것은 `Ctrl+W`(단어 지우기) · `Ctrl+U` · `Ctrl+T` · `Ctrl+D`(들여쓰기) · `Ctrl+O` · `Ctrl+R` 뿐이고, 나머지는 편집기 키맵으로 간다(`Ctrl+V` 붙여넣기 · `Ctrl+Z` · 표 · 절 키) | Vim 을 켠 사람이 기대하는 것과 앱의 세 키(저장 · 찾기 · 바꾸기)를 함께 지킨다. `/` 검색은 Vim 것 |
+| V7 | **Esc** 는 편집기가 먼저 받아 Normal 모드로(Vim 이 `preventDefault`). 찾기 패널 · `:` 입력 · 팔레트 · 대화상자는 Esc 를 직접 받으니 그대로. 전역 키 처리기에는 편집기의 Esc 를 쓰는 곳이 없다 | |
+| V8 | 문서 상태 줄(§32)에 `VIM: NORMAL` / `INSERT` / `VISUAL` / `VISUAL LINE` / `VISUAL BLOCK` / `REPLACE` — 켜져 있을 때만, 미리보기 전용 모드는 빼고. Vim 의 `vim-mode-change` 를 편집기마다 듣는다(`useVimStatus(view)`). Vim 의 `:` 입력 칸은 편집기 아래 패널(앱 색) | 어느 모드인지 보여야 한다(HIG 상태 표시) |
+| V9 | 하이브리드 모드: (확인 중 — 62.2) | 위젯이 줄을 가린다 |
+
+코드: `lib/vimMode.ts`(새 — 설정 · 구독 · `loadVim()` 지연 로드 · `vimComp` · `vimSave` · 앱 키 처리기 · 상태 줄 모드), `vimMode.test.ts`, `lib/cm.ts`(`baseExtensions` 맨 앞에 `vimComp`, `vimSave`), `MarkdownPane.tsx`(구독 → reconfigure, 상태 줄 `extra` 에 모드), `Workbench.tsx`(팔레트 `toggleVim`), `shortcuts-table.mjs`(전역 그룹에 설명 줄 — 키가 없어 `command` 는 달지 않는다: 달면 팔레트에 설명 글이 키로 보인다), `package.json`.
+
+범위 밖: `.vimrc` · 키 맵 바꾸기, 그리드의 Vim 키.
+
+### 62.1 확인한 것
+
+`npx tsc -b` · `npm test`(이 절 새 7건 — 설정 기본값 · 토글 · 구독 · 한 번만 불러오기 · `vimComp` · `vimSave` 는 쓸 수 있는 편집기에만 · 앱 키 판정 · 모드 글자) · `npm run build`(Vim 은 `dist-*.js` 청크 120 KB 하나, vendor · index 에는 없다) · `npm run lint`(새 경고 없음).
+
+### 62.2 확인하지 못한 것 (TESTCASES §56)
+
+- (dev 화면 확인 전)
 
 ## 63. 파일 트리에서 파일 복제 (2026-12-10)
 

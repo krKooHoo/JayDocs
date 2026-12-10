@@ -11,6 +11,7 @@ import { fileTypeOf } from './filetypes.mjs'
 import { codeColors } from './code/cmColors'
 import { foldSectionAtCursor, mdFolding, unfoldSectionAtCursor } from './md/folding'
 import { pasteImageExtension } from './md/pasteImage'
+import { vimComp, vimExtension, vimSave } from './vimMode'
 
 /** CodeMirror 공통 설정 — 마크다운 창과 평문/JSON 창이 같이 쓴다. */
 
@@ -143,6 +144,9 @@ export interface EditorOptions {
 export function baseExtensions(path: string, opts: EditorOptions = {}): Extension[] {
   const isMd = isMarkdownPath(path)
   const ext: Extension[] = [
+    // Vim 모드 (DESIGN §62) — 모든 키맵보다 앞에. 꺼져 있으면 비어 있다
+    vimComp.of(vimExtension()),
+    ...(opts.save && !opts.readOnly ? [vimSave.of(opts.save)] : []),
     highlightSpecialChars(),
     drawSelection(),
     dropCursor(),

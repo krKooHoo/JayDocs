@@ -9,7 +9,7 @@ import { navCan, navGo, navHistory, noteDocChange, noteRename, resetNavHistory }
 import { isTsvPath, store, useDirtyPaths } from '../store/documents'
 import { isMarkdownPath } from '../lib/cm'
 import { fileTypeOf } from '../lib/filetypes.mjs'
-import { dismissNotice, notify } from '../lib/notices'
+import { dismissNotice, notify, notifyError } from '../lib/notices'
 import { SKIM_WIDTH_BIG_STEP, isSkimPath, nudgeSkimPanelWidth, refreshSkimPanels, skimPanelState, toggleSkimPanel } from '../lib/skim/panel'
 import { isLookDefault, resetLookPrefs } from '../lib/skim/look'
 import { folderPrefs, setFolderSort, toggleFolderView } from '../lib/skim/folderView'
@@ -26,6 +26,7 @@ import { REOPEN_ENCODINGS } from '../lib/encodings'
 import { invisiblesOn, toggleInvisibles, useInvisibles } from '../lib/invisibles'
 import { scrollSyncOn, toggleScrollSync, useScrollSync } from '../lib/md/scrollSync'
 import { cursorMarkOn, toggleCursorMark, useCursorMark } from '../lib/md/cursorMark'
+import { toggleVim, useVimMode, vimOn } from '../lib/vimMode'
 import { EditorView } from '@codemirror/view'
 import { revertTextInView } from '../lib/revert'
 import { PANE_COMMANDS, type PaneScope } from '../lib/paneCommands'
@@ -622,6 +623,7 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
   const syncOn = useScrollSync()
   const markOn = useCursorMark()
   const tabsOn = useTransientTabs()
+  const vimState = useVimMode()
   useEffect(() => registerCommands([
     ...SUMMARY_KEYS.map((k) => ({
       id: `selSummary:${k}`,
@@ -663,7 +665,18 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
       run: () => { const path = activePath(); if (path) void reopenAs(path, c.id) },
       enabled: () => { const path = activePath(); const d = path ? store.get(path) : undefined; return !!d && d.status === 'ready' && d.encoding !== 'utf-8' && d.encoding !== c.id && !store.isDirty(path!) },
     })),
-  ]), [summaryKeys, activePath, activeTab, pinTabs, invOn, syncOn, markOn, tabsOn])
+    // Vim 모드 (DESIGN §62) — 앱 전체에 하나, 기본 꺼짐. 키 없음(드문 동작). 켤 때 패키지를 불러온다
+    {
+      id: 'toggleVim',
+      label: `Vim 모드 ${vimOn() ? '끄기' : '켜기'} (모든 텍스트 편집기 — 그리드 · 표 칸 제외)`,
+      run: () => {
+        toggleVim().then(
+          (on) => notify(on ? 'Vim 모드를 켰습니다 — Esc 로 Normal, i 로 Insert, :w 저장. 상태 줄에 모드가 보입니다' : 'Vim 모드를 껐습니다', { key: 'vim' }),
+          () => notifyError('Vim 모드를 불러오지 못했습니다 — 네트워크를 확인하고 다시 시도하세요', { key: 'vim' }),
+        )
+      },
+    },
+  ]), [summaryKeys, activePath, activeTab, pinTabs, invOn, syncOn, markOn, tabsOn, vimState])
 
   // 창 막대 단추의 팔레트 명령 (DESIGN §36) — 활성 탭의 창 하나에만 보낸다. 충돌 배너의 두 선택도 팔레트에
   useEffect(() => {
