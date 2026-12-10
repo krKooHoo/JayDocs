@@ -106,6 +106,7 @@ export const SHORTCUTS = [
       { keys: 'Home / End', label: '처음 / 끝' },
       { hint: { at: 'tree', label: '이름 바꾸기 · 옮기기' }, keys: 'F2', label: '파일 이름 바꾸기 / 옮기기', palette: 'treeRename' },
       { hint: { at: 'tree', label: '삭제' }, keys: 'Delete', label: '삭제', palette: 'treeDelete' },
+      { hint: { at: 'tree', label: '복제' }, keys: 'Ctrl+D', label: '파일 복제 — 같은 폴더에 "이름 복사본" (있으면 "복사본 2" …). 묻지 않고, 트리 커서는 복제본으로 간다(열지 않는다 — F2 로 바로 이름 바꾸기). 바이트 그대로 복사한다(인코딩 · 줄바꿈 · BOM). 폴더 · 가져온 폴더의 루트 · 읽기 전용 · 파일 하나만 가져온 곳은 안 된다', palette: 'treeDuplicate' },
       { hint: { at: 'tree', label: '이름으로 거르기' }, keys: 'Ctrl+F', palette: 'treeFilter', label: '트리 필터 — 트리 위 칸에 치면 이름에 그 글자가 든 항목만 남기고, 그 상위 폴더는 펼쳐 보인다 (대소문자 무시, / 가 있으면 경로에서). 이름이 맞은 폴더는 안을 다 보인다. 연 폴더와 가져온 폴더 모두. 칸 옆의 ● 는 "저장 안 한 것만"(팔레트 "파일 트리: 저장 안 한 것만 보기"). 트리 막대의 ⌕ · 팔레트 "파일 트리: 이름으로 거르기" 도 같다' },
       { keys: '↓ · Enter (필터 칸)', label: '걸러진 트리로 — 커서는 첫 맞은 항목. 필터는 트리를 돌아다니고 파일을 여는 동안 그대로다' },
       { keys: 'Esc (필터 칸 · 트리)', label: '필터를 지우고 트리로 — 커서의 항목은 그 자리에 보인다 (훑어보기 창이 떠 있으면 창을 먼저 닫는다)' },

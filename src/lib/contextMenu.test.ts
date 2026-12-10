@@ -104,17 +104,22 @@ describe('자리 판단 함수', () => {
   })
 
   it('파일 트리 — 예전 Shift+F10 메뉴의 항목 + 오른쪽 창에 열기', () => {
-    expect(treeContextIds(tree())).toEqual(['openTreeCursorSide', 'quickLook', 'treePin', 'treeRename', 'treeCopyPath', 'newFile', 'newFolder', 'treeDelete', 'treeFilter', 'treeFilterDirty'])
+    expect(treeContextIds(tree())).toEqual(['openTreeCursorSide', 'quickLook', 'treePin', 'treeRename', 'treeDuplicate', 'treeCopyPath', 'newFile', 'newFolder', 'treeDelete', 'treeFilter', 'treeFilterDirty'])
+    // 복제 (DESIGN §63) — 파일만. 폴더 · 가져온 폴더의 루트 · 읽기 전용 · 파일 하나만 가져온 곳에는 없다
+    expect(treeContextIds(tree({ path: 'd', isDir: true }))).not.toContain('treeDuplicate')
+    expect(treeContextIds(tree({ path: '@One/a.md', mountAlias: 'One', fileMount: true }))).not.toContain('treeDuplicate')
     // 가져온 폴더의 루트: 상세 경로 · 읽기 전용 · 새로 고침 · 해제. 이름 바꾸기 · 삭제는 없다
     const root = treeContextIds(tree({ path: '@Lib', isDir: true, mountAlias: 'Lib', isMountRoot: true }))
     expect(root).toEqual(expect.arrayContaining(['editRoot:Lib', 'toggleReadOnly:Lib', 'refreshTree', 'unmount:Lib']))
     expect(root).not.toContain('treeDelete')
+    expect(root).not.toContain('treeDuplicate')
     // 주 폴더 루트 (빈 자리)
     expect(treeContextIds(tree({ path: '', isDir: true }))).toEqual(expect.arrayContaining(['newFile', 'newFolder', 'editRoot', 'copyRootPath']))
     // 읽기 전용으로 가져온 폴더 안: 만들기 · 이름 바꾸기 · 삭제 없음
     const ro = treeContextIds(tree({ path: '@Lib/x.md', mountAlias: 'Lib', writable: false }))
     expect(ro).not.toContain('treeRename')
     expect(ro).not.toContain('newFile')
+    expect(ro).not.toContain('treeDuplicate')
     // 파일 하나만 가져온 곳의 루트: 새 파일 · 새 폴더 없음
     expect(treeContextIds(tree({ path: '@One', isDir: true, mountAlias: 'One', isMountRoot: true, fileMount: true }))).not.toContain('newFile')
   })
@@ -143,6 +148,7 @@ describe('자리 판단 함수', () => {
     expect(keysOf('contextMenu')).toBe('Alt+Enter')
     expect(keysOf('treeRename')).toBe('F2')
     expect(keysOf('treeDelete')).toBe('Delete')
+    expect(keysOf('treeDuplicate')).toBe('Ctrl+D')
     expect(keysOf('quickLook')).toBe('Space')
     expect(keysOf('gridFillDown')).toBe('Ctrl+D')
     expect(keysOf('openTreeCursorSide')).toBe('Ctrl+Enter')

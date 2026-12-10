@@ -1,4 +1,4 @@
-import { ConflictError, type Backend, type ChangeEvent, type FileData, type MountInfo, type MountTree, type RootDetail, type RootsInfo, type TreeEntry } from '../backend'
+import { ConflictError, CopyTargetExistsError, type Backend, type ChangeEvent, type FileData, type MountInfo, type MountTree, type RootDetail, type RootsInfo, type TreeEntry } from '../backend'
 import { DOC_EXTS, MAX_TEXT_BYTES } from '../filetypes.mjs'
 import { checkPath, cleanPath, joinLocal } from '../localPath'
 import { MOUNT_IGNORE_DIRS, MOUNT_SCAN_LIMIT, isValidAlias, joinRootPath, makeAlias, splitRootPath } from '../roots.mjs'
@@ -113,7 +113,7 @@ async function readLimited(file: File): Promise<Uint8Array> {
   return new Uint8Array(await file.arrayBuffer())
 }
 
-async function writeAll(h: FileSystemFileHandle, data: string | Uint8Array<ArrayBuffer>) {
+async function writeAll(h: FileSystemFileHandle, data: string | Uint8Array<ArrayBuffer> | Blob) {
   const w = await h.createWritable()
   try {
     await w.write(data)
@@ -544,6 +544,40 @@ export class FsaBackend implements Backend {
     }
     await copyTo(toDir, toName)
     await fromDir.removeEntry(fromName)
+  }
+
+  /**
+   * 파일 복제 (DESIGN §63 D4). `getFile()` 의 바이트를 그대로 `createWritable()` 에 쓴다 — `read`+`write` 로 하지 않는다
+   * (UTF-8 이 아닌 파일은 write 가 막고, 글로 거치면 BOM · EOL 이 바뀔 수 있다). 대상 검사는 rename 처럼 이름 목록으로 (대소문자 무시)
+   */
+  async copy(fromPath: string, toPath: string) {
+    const from = await this.locateWritable(fromPath)
+    const to = await this.locateWritable(toPath)
+    if (from.rel.toLowerCase() === to.rel.toLowerCase()) throw new Error('같은 경로입니다')
+    const kind = await this.kindOf(from)
+    if (!kind) throw new Error('원본이 없습니다')
+    if (kind === 'dir') throw new Error('폴더는 복제할 수 없습니다')
+    const toName = to.segs[to.segs.length - 1]
+    let toDir: Dir
+    let src: File
+    try {
+      toDir = await this.parent(to, true)
+      src = await (await this.fileOf(from)).getFile()
+    } catch (e) {
+      throw fsFail(e, '복제하지 못했습니다')
+    }
+    for await (const name of toDir.keys()) if (name.toLowerCase() === toName.toLowerCase()) throw new CopyTargetExistsError(to.rel)
+    const dst = await toDir.getFileHandle(toName, { create: true }).catch((e) => { throw fsFail(e, '복제하지 못했습니다') })
+    try {
+      await writeAll(dst, src)
+      const size = (await dst.getFile()).size
+      if (size !== src.size) throw new Error(`복사한 크기가 다릅니다 (${src.size} → ${size} 바이트)`)
+    } catch (e) {
+      // 반쯤 만든 파일을 남기지 않는다
+      await toDir.removeEntry(toName).catch(() => { /* 이미 없음 */ })
+      throw fsFail(e, '복제하지 못했습니다')
+    }
+    this.emit({ type: 'change', event: 'rename', path: to.rel })
   }
 
   async remove(path: string, recursive = false) {

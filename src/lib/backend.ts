@@ -69,6 +69,14 @@ export class ConflictError extends Error {
   }
 }
 
+/** 복제할 자리에 이미 파일이 있다 — 앱은 다음 이름으로 다시 해 본다 (DESIGN §63) */
+export class CopyTargetExistsError extends Error {
+  constructor(public path: string) {
+    super(`대상이 이미 있습니다: ${path}`)
+    this.name = 'CopyTargetExistsError'
+  }
+}
+
 /** 파일·폴더 접근. 구현은 File System Access API 하나 (lib/fsa/fsaBackend.ts) */
 export interface Backend {
   /** root: 주 폴더 이름 · id: 레이아웃을 기억하는 열쇠 */
@@ -101,6 +109,8 @@ export interface Backend {
   mkdir(path: string): Promise<void>
   /** 파일만. 폴더 이동 API 가 없어 폴더 이름은 탐색기에서 바꾼다 */
   rename(from: string, to: string): Promise<void>
+  /** 파일만, 바이트 그대로 (인코딩 · EOL · BOM 보존, DESIGN §63). 대상이 있으면 `CopyTargetExistsError` 로 거부 */
+  copy(from: string, to: string): Promise<void>
   remove(path: string, recursive?: boolean): Promise<void>
   /** 이미지 같은 원본 파일을 <img src> 로 쓸 수 있는 주소 (다 쓰면 revokeObjectURL) */
   rawUrl(path: string): Promise<string>

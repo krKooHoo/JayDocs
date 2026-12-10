@@ -32,6 +32,8 @@ interface Props {
   onNewFolder: (dir: string) => void
   onRename: (path: string, isDir: boolean) => void
   onDelete: (path: string, isDir: boolean) => void
+  /** 같은 폴더에 복제 (`Ctrl+D`, DESIGN §63). 폴더 · 가져온 폴더의 루트는 앱이 알림으로 거부한다 */
+  onDuplicate: (path: string, isDir: boolean) => void
   onRefresh: () => void
   onRootAction: (action: RootAction, path: string) => void
   /** 트리에서 고른 폴더가 바뀔 때 — 새 파일·새 폴더 단축키의 기본 위치가 된다 */
@@ -431,6 +433,7 @@ export function FileTree(p: Props) {
     const changeable = () => { const e = cur(); return !!e && !e.mount && !mountOfRef.current(e.path).mount?.readOnly }
     return registerCommands([
       { id: 'treeRename', label: '파일 트리: 커서 항목 이름 바꾸기 / 옮기기', run: () => { const e = cur(); if (e && !e.mount) { setQuickLook(false); actRef.current.onRename(e.path, e.type === 'dir') } }, enabled: changeable },
+      { id: 'treeDuplicate', label: '파일 트리: 커서 항목 복제 (같은 폴더에 "이름 복사본")', run: () => { const e = cur(); if (e) { setQuickLook(false); actRef.current.onDuplicate(e.path, e.type === 'dir') } }, enabled: changeable },
       { id: 'treeDelete', label: '파일 트리: 커서 항목 삭제', run: () => { const e = cur(); if (e && !e.mount) { setQuickLook(false); actRef.current.onDelete(e.path, e.type === 'dir') } }, enabled: changeable },
       { id: 'treeCopyPath', label: '파일 트리: 커서 항목의 전체 경로 복사', run: () => { const e = cur(); if (e) actRef.current.onRootAction('copyPath', e.path) }, enabled: () => !!cur() },
       // 고정 (DESIGN §49) — 트리 맨 위 "고정" 구역 · Ctrl+P 빈 입력 맨 위
@@ -477,6 +480,15 @@ export function FileTree(p: Props) {
       e.stopPropagation()
       setQuickLook(false)
       showFilter()
+      return
+    }
+    // Ctrl+D — 커서의 파일을 같은 폴더에 복제 (Finder ⌘D, DESIGN §63). 브라우저 북마크는 막는다. 한글 자판이어도 (code)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.code === 'KeyD' || e.key.toLowerCase() === 'd')) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.repeat) return
+      setQuickLook(false)
+      if (cursorRow) p.onDuplicate(cursorRow.entry.path, cursorRow.entry.type === 'dir')
       return
     }
     switch (e.key) {

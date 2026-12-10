@@ -29,8 +29,8 @@ export class FakeFile {
   async createWritable() {
     let next: Uint8Array = new Uint8Array()
     return {
-      write: async (data: string | Uint8Array) => {
-        next = typeof data === 'string' ? new TextEncoder().encode(data) : data
+      write: async (data: string | Uint8Array | Blob) => {
+        next = typeof data === 'string' ? new TextEncoder().encode(data) : data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data
       },
       close: async () => {
         if (this.locked) throw domError('InvalidStateError')

@@ -66,6 +66,7 @@ interface Props {
   onNewFolder: (dir: string) => void
   onRename: (path: string, isDir: boolean) => void
   onDelete: (path: string, isDir: boolean) => void
+  onDuplicate: (path: string, isDir: boolean) => void
   onRootAction: (action: RootAction, path: string) => void
   onSelectDir?: (dir: string) => void
   /** 활성 문서가 바뀌면 (창 제목 — DESIGN §33). 탭 전환 · 닫기 · 이름 바꾸기 때 */
@@ -731,6 +732,7 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
             onNewFolder={p.onNewFolder}
             onRename={p.onRename}
             onDelete={p.onDelete}
+            onDuplicate={p.onDuplicate}
             onRootAction={p.onRootAction}
             onSelectDir={p.onSelectDir}
           />

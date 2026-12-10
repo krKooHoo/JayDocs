@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ConflictError, type ChangeEvent, type TreeEntry } from '../backend'
+import { ConflictError, CopyTargetExistsError, type ChangeEvent, type TreeEntry } from '../backend'
 import { MOUNT_SCAN_LIMIT } from '../roots.mjs'
 import { FakeDir, FakeFile, asDir, asFile } from './fake'
 import { FsaBackend, decodeText } from './fsaBackend'
@@ -199,6 +199,82 @@ describe('이름 바꾸기', () => {
     root.put('a.md', 'A')
     ws.mounts.push({ alias: 'm', handle: asDir(new FakeDir('M')), readOnly: false })
     await expect(b.rename('a.md', '@m/a.md')).rejects.toThrow('옮길 수 없습니다')
+  })
+})
+
+describe('복제 (DESIGN §63)', () => {
+  it('바이트 그대로 — BOM · CRLF · EUC-KR 을 바꾸지 않고, 원본은 그대로', async () => {
+    const { root, b } = setup()
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf, 0x61, 0x0d, 0x0a])
+    const euc = new Uint8Array([0xc7, 0xd1, 0xb1, 0xdb, 0x0d, 0x0a])
+    root.put('a.md', bom)
+    root.put('d/b.tsv', euc)
+    await b.copy('a.md', 'a 복사본.md')
+    await b.copy('d/b.tsv', 'd/b 복사본.tsv')
+    expect((root.at('a 복사본.md') as FakeFile).bytes).toEqual(bom)
+    expect((root.at('d/b 복사본.tsv') as FakeFile).bytes).toEqual(euc)
+    expect((root.at('a.md') as FakeFile).bytes).toEqual(bom)
+  })
+  it('트리 변경을 알린다 (rename)', async () => {
+    const { root, b } = setup()
+    root.put('a.md', 'A')
+    const seen: ChangeEvent[] = []
+    const off = b.subscribe((e) => seen.push(e))
+    await b.copy('a.md', 'a 복사본.md')
+    off()
+    expect(seen).toContainEqual({ type: 'change', event: 'rename', path: 'a 복사본.md' })
+  })
+  it('대상이 있으면 거부한다 (대소문자 무시) — 있는 파일은 그대로', async () => {
+    const { root, b } = setup()
+    root.put('a.md', 'A')
+    root.put('A 복사본.md', 'B')
+    await expect(b.copy('a.md', 'a 복사본.md')).rejects.toBeInstanceOf(CopyTargetExistsError)
+    expect(root.text('A 복사본.md')).toBe('B')
+    await expect(b.copy('a.md', 'A.MD')).rejects.toThrow('같은 경로')
+  })
+  it('폴더 · 없는 파일은 거부한다', async () => {
+    const { root, b } = setup()
+    root.put('d/x.md', 'x')
+    await expect(b.copy('d', 'd 복사본')).rejects.toThrow('폴더는 복제할 수 없습니다')
+    await expect(b.copy('없음.md', '없음 복사본.md')).rejects.toThrow('원본이 없습니다')
+    expect(root.names()).toEqual(['d'])
+  })
+  it('쓰다 실패하면 반쯤 만든 파일을 남기지 않는다', async () => {
+    const { root, b } = setup()
+    root.put('a.md', 'A')
+    const orig = FakeDir.prototype.getFileHandle
+    vi.spyOn(FakeDir.prototype, 'getFileHandle').mockImplementation(async function (this: FakeDir, name: string, opts?: { create?: boolean }) {
+      const h = await orig.call(this, name, opts)
+      if (name === 'a 복사본.md') (h as FakeFile).locked = true
+      return h
+    })
+    await expect(b.copy('a.md', 'a 복사본.md')).rejects.toThrow('복제하지 못했습니다')
+    vi.restoreAllMocks()
+    expect(root.names()).toEqual(['a.md'])
+  })
+  it('쓰기 가능한 가져온 폴더 안에서 된다', async () => {
+    const { b, ws } = setup()
+    const m = new FakeDir('M')
+    m.put('x.md', 'X')
+    ws.mounts.push({ alias: 'm', handle: asDir(m), readOnly: false })
+    await b.copy('@m/x.md', '@m/x 복사본.md')
+    expect(m.text('x 복사본.md')).toBe('X')
+  })
+  it('읽기 전용 · 가져온 폴더의 루트 · 파일 하나만 가져온 곳은 거부한다', async () => {
+    const { b, ws } = setup()
+    const ro = new FakeDir('R')
+    ro.put('x.md', 'X')
+    ws.mounts.push({ alias: 'r', handle: asDir(ro), readOnly: true })
+    await expect(b.copy('@r/x.md', '@r/x 복사본.md')).rejects.toThrow('읽기 전용으로 가져온 폴더')
+    expect(ro.names()).toEqual(['x.md'])
+    const w = new FakeDir('W')
+    ws.mounts.push({ alias: 'w', handle: asDir(w), readOnly: false })
+    await expect(b.copy('@w', '@w 복사본')).rejects.toThrow('가져온 폴더 자체')
+    const d = new FakeDir('수강생')
+    const f = d.put('제출.md', '# 제출\n')
+    await b.addRoot(asFile(f))
+    await expect(b.copy('@제출/제출.md', '@제출/제출 복사본.md')).rejects.toThrow('파일 하나만 가져온 곳')
+    expect(d.names()).toEqual(['제출.md'])
   })
 })
 
