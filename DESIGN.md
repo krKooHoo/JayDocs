@@ -1783,7 +1783,7 @@ UI/UX 개편 E1(`docs/research/apple-uiux/ADOPT.md`, Numbers 의 열 메뉴 · �
 
 ## 62. Vim 모드 (2026-12-10)
 
-Jay 요청(2026-12-10, PLAN-2026-12 §1). 모든 CodeMirror 편집기에 Vim 키를 켜고 끈다. 원칙 확인: 1 맞음(키보드 편집의 끝판. 켜고 끄기는 팔레트 — 드문 동작이라 키는 주지 않는다, 단축키 규칙 2), 2 주의 → V2(켤 때만 불러온다), 6 맞음(Mac · Windows 같은 키맵), 3 · 4 · 5 · 7 상관없음(설정은 브라우저에만, 파일에는 아무것도 쓰지 않는다).
+Jay 요청(2026-12-10, 계획서는 끝나서 지웠다 — 결정은 §62~§66). 모든 CodeMirror 편집기에 Vim 키를 켜고 끈다. 원칙 확인: 1 맞음(키보드 편집의 끝판. 켜고 끄기는 팔레트 — 드문 동작이라 키는 주지 않는다, 단축키 규칙 2), 2 주의 → V2(켤 때만 불러온다), 6 맞음(Mac · Windows 같은 키맵), 3 · 4 · 5 · 7 상관없음(설정은 브라우저에만, 파일에는 아무것도 쓰지 않는다).
 
 | # | 결정 | 근거 |
 |---|---|---|
@@ -1795,7 +1795,7 @@ Jay 요청(2026-12-10, PLAN-2026-12 §1). 모든 CodeMirror 편집기에 Vim 키
 | V6 | Vim 은 **모든 키맵보다 앞에**(패키지 요구 — 키맵 처리기가 먼저면 방향키 · Backspace 를 키맵이 가져간다). 그 앞에 **앱 키 처리기** 하나: `Ctrl+S` · `Ctrl+F` · `Ctrl+H`(Mac ⌘)는 Vim 에게 주지 않고 편집기 키맵에 넘긴다(`runScopeHandlers`) — 저장 · 찾기 · 바꾸기. 키맵이 받지 않으면(읽기 전용의 `Ctrl+S`) Vim 도 건너뛰고 전역 키 처리기로. `:w` 도 저장(`CodeMirror.commands.save` → 그 편집기의 `vimSave` facet). `Ctrl+Shift+P` 처럼 Shift · Alt 가 붙은 앱 키는 Vim 이 받지 않아 그대로 전역으로 간다. **Normal 모드의 다른 Ctrl 키는 Vim 의 뜻** — `Ctrl+D` · `Ctrl+U`(반 쪽) · `Ctrl+R`(다시 실행) · `Ctrl+V`(블록 선택) · `Ctrl+A` · `Ctrl+X`(숫자) · `Ctrl+O` · `Ctrl+I`(점프). Insert 모드에서 Vim 이 받는 것은 `Ctrl+W`(단어 지우기) · `Ctrl+U` · `Ctrl+T` · `Ctrl+D`(들여쓰기) · `Ctrl+O` · `Ctrl+R` 뿐이고, 나머지는 편집기 키맵으로 간다(`Ctrl+V` 붙여넣기 · `Ctrl+Z` · 표 · 절 키) | Vim 을 켠 사람이 기대하는 것과 앱의 세 키(저장 · 찾기 · 바꾸기)를 함께 지킨다. `/` 검색은 Vim 것 |
 | V7 | **Esc** 는 편집기가 먼저 받아 Normal 모드로(Vim 이 `preventDefault`). 찾기 패널 · `:` 입력 · 팔레트 · 대화상자는 Esc 를 직접 받으니 그대로. 전역 키 처리기에는 편집기의 Esc 를 쓰는 곳이 없다 | |
 | V8 | 문서 상태 줄(§32)에 `VIM: NORMAL` / `INSERT` / `VISUAL` / `VISUAL LINE` / `VISUAL BLOCK` / `REPLACE` — 켜져 있을 때만, 미리보기 전용 모드는 빼고. Vim 의 `vim-mode-change` 를 편집기마다 듣는다(`useVimStatus(view)`). Vim 의 `:` 입력 칸은 편집기 아래 패널(앱 색) | 어느 모드인지 보여야 한다(HIG 상태 표시) |
-| V9 | 하이브리드 모드: (확인 중 — 62.2) | 위젯이 줄을 가린다 |
+| V9 | 하이브리드 모드: Normal 의 `j` / `k` 가 Mermaid · 표 위젯을 건너뛴다 — 위젯 앞 빈 줄에서 `j` 는 위젯 뒤 빈 줄로, 포커스는 편집기에 남고 표 칸으로 들어가지 않는다(dev 화면, 2026-12-10). 따로 손댈 것 없었다 | 위젯이 줄을 가린다 |
 
 코드: `lib/vimMode.ts`(새 — 설정 · 구독 · `loadVim()` 지연 로드 · `vimComp` · `vimSave` · 앱 키 처리기 · 상태 줄 모드), `vimMode.test.ts`, `lib/cm.ts`(`baseExtensions` 맨 앞에 `vimComp`, `vimSave`), `MarkdownPane.tsx`(구독 → reconfigure, 상태 줄 `extra` 에 모드), `Workbench.tsx`(팔레트 `toggleVim`), `shortcuts-table.mjs`(전역 그룹에 설명 줄 — 키가 없어 `command` 는 달지 않는다: 달면 팔레트에 설명 글이 키로 보인다), `package.json`.
 
@@ -1805,13 +1805,15 @@ Jay 요청(2026-12-10, PLAN-2026-12 §1). 모든 CodeMirror 편집기에 Vim 키
 
 `npx tsc -b` · `npm test`(이 절 새 7건 — 설정 기본값 · 토글 · 구독 · 한 번만 불러오기 · `vimComp` · `vimSave` 는 쓸 수 있는 편집기에만 · 앱 키 판정 · 모드 글자) · `npm run build`(Vim 은 `dist-*.js` 청크 120 KB 하나, vendor · index 에는 없다) · `npm run lint`(새 경고 없음).
 
+dev `?opfs` + 내장 브라우저(합친 뒤, main): 팔레트로 켜면 상태 줄 `VIM: NORMAL` · 굵은 커서, `i` → `INSERT`, `Esc` → `NORMAL`, `dd` 가 줄을 지우고 `u` 가 되돌림, `v` · `V` · `Ctrl+V` → `VISUAL` · `VISUAL LINE` · `VISUAL BLOCK`, Normal 에서 `Ctrl+S` 가 저장(수정됨 표시가 사라짐), 하이브리드 `j` / `k` 는 V9. 팔레트로 끄면 알림 · 굵은 커서가 사라지고 `jaydocs.vim` 이 `0`.
+
 ### 62.2 확인하지 못한 것 (TESTCASES §56)
 
-- (dev 화면 확인 전)
+- 실제 키보드 · 한글 IME · Mac ⌘S · Edge 앱 · 네트워크 탭의 청크 시점(TC-5601 · 5610) — 자동화로 못 본다. `:w` · 새로고침 뒤 유지 · 탭 둘 동시 토글은 코드 · 테스트로만.
 
 ## 63. 파일 트리에서 파일 복제 (2026-12-10)
 
-Jay 요청(PLAN-2026-12 §2). 템플릿처럼 쓰는 문서를 복제해 이름만 바꾸려고. 원칙 확인: 1 맞음(키 · 팔레트 · 맥락 메뉴), **4 주의** — "파일을 옮기거나 복사하게 만들지 않는다" 는 *앱이 강제하는* 복사다. 사용자가 고른 복제는 어긋나지 않고, 쓰기 가능한 가져온 폴더에서도 된다. 7 맞음(바이트 그대로 — 인코딩 · EOL · BOM 보존). 2 · 3 · 5 · 6 상관없음.
+Jay 요청(2026-12-10). 템플릿처럼 쓰는 문서를 복제해 이름만 바꾸려고. 원칙 확인: 1 맞음(키 · 팔레트 · 맥락 메뉴), **4 주의** — "파일을 옮기거나 복사하게 만들지 않는다" 는 *앱이 강제하는* 복사다. 사용자가 고른 복제는 어긋나지 않고, 쓰기 가능한 가져온 폴더에서도 된다. 7 맞음(바이트 그대로 — 인코딩 · EOL · BOM 보존). 2 · 3 · 5 · 6 상관없음.
 
 | # | 결정 | 근거 |
 |---|---|---|
