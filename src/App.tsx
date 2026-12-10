@@ -74,13 +74,14 @@ export default function App() {
     if (started.current) return
     started.current = true
     void (async () => {
-      if (!('showDirectoryPicker' in window)) { setPhase({ kind: 'unsupported' }); return }
+      // 개발용 `?opfs` 는 폴더 선택 창을 쓰지 않으므로 지원 검사보다 앞에 둔다 (폴더 선택 API 가 없는 내장 브라우저에서도 돈다)
       if (import.meta.env.DEV && new URLSearchParams(location.search).has('opfs')) {
         const { devWorkspace } = await import('./lib/fsa/devSeed')
         setBackend(new FsaBackend(await devWorkspace(), { save: async () => {} }))
         setPhase({ kind: 'ready', layoutId: 'dev' })
         return
       }
+      if (!('showDirectoryPicker' in window)) { setPhase({ kind: 'unsupported' }); return }
       const id = await currentWorkspaceId()
       const ws = id ? (await listWorkspaces()).find((w) => w.id === id) : undefined
       if (ws) await open(ws)

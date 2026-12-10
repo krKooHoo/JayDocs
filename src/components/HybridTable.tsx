@@ -27,8 +27,8 @@ export interface HybridTableProps {
   /** 행 · 열 넣기 · 지우기. 그 뒤에 고칠 칸을 돌려준다 (못 하면 null) */
   onStructure: (op: TableOp, row: number, col: number) => CellPos | null
   onUndo: (redo: boolean) => void
-  /** 표 편집을 끝내고 에디터로 */
-  onLeave: () => void
+  /** 표 편집을 끝내고 에디터로 — 커서는 표 아래 (hybrid.ts `leaveTable`). `enter` 는 새 문단을 시작할 빈 줄을 만든다 */
+  onLeave: (how: 'enter' | 'move') => void
   /** 고치는 칸이 바뀔 때 (팔레트 명령이 이 칸을 기준으로 돈다) */
   onActive: (pos: CellPos) => void
   /** 이 칸을 고치기 시작하라는 요청 (팔레트 명령 · `|||`). n 이 바뀔 때마다 한 번 */
@@ -72,7 +72,7 @@ export function HybridTable({ source, readOnly, onEdit, onAddRow, onStructure, o
   useLayoutEffect(() => {
     if (!lost) return
     setEditing(null)
-    onLeave()
+    onLeave('move')
   }, [lost, onLeave])
 
   const start = (p: CellPos) => {
@@ -92,10 +92,13 @@ export function HybridTable({ source, readOnly, onEdit, onAddRow, onStructure, o
 
   const commit = (text: string) => {
     if (!editing) return
-    sent.current = text
-    onEdit(editing.row, editing.col, text)
+    // 끝 공백은 입력 칸에만 두고 파일에는 넣지 않는다 (GFM 은 칸의 앞뒤 공백을 무시한다).
+    // 넣으면 띄어쓰기 한 번마다 닫는 `|` 앞에 공백이 하나씩 쌓였다 (`| a b c   |`) — 다음 글자가 그 앞에 들어가 공백이 남기 때문
+    const t = text.trimEnd()
+    sent.current = t
+    onEdit(editing.row, editing.col, t)
   }
-  const move = (dr: number, dc: number) => {
+  const move = (dr: number, dc: number, how: 'enter' | 'move' = 'move') => {
     if (!editing) return
     let row = editing.row + dr
     let col = editing.col + dc
@@ -103,8 +106,8 @@ export function HybridTable({ source, readOnly, onEdit, onAddRow, onStructure, o
     if (col < 0) { col = cols - 1; row-- }
     if (row < 0) return
     if (row >= rows.length) {
-      // Tab 으로 마지막 칸을 넘으면 새 행, Enter · ↓ 는 표를 떠난다
-      if (dc > 0) { onAddRow(); start({ row: rows.length, col: 0 }) } else { setEditing(null); onLeave() }
+      // Tab 으로 마지막 칸을 넘으면 새 행, Enter · ↓ 는 표를 떠난다 (커서는 표 아래로 — Enter 는 새 문단 줄)
+      if (dc > 0) { onAddRow(); start({ row: rows.length, col: 0 }) } else { setEditing(null); onLeave(how) }
       return
     }
     start({ row, col })
@@ -126,10 +129,10 @@ export function HybridTable({ source, readOnly, onEdit, onAddRow, onStructure, o
     if (mod || e.altKey) return
     switch (e.key) {
       case 'Tab': e.preventDefault(); move(0, e.shiftKey ? -1 : 1); break
-      case 'Enter': e.preventDefault(); move(e.shiftKey ? -1 : 1, 0); break
+      case 'Enter': e.preventDefault(); move(e.shiftKey ? -1 : 1, 0, 'enter'); break
       case 'ArrowDown': e.preventDefault(); move(1, 0); break
       case 'ArrowUp': e.preventDefault(); move(-1, 0); break
-      case 'Escape': e.preventDefault(); setEditing(null); onLeave(); break
+      case 'Escape': e.preventDefault(); setEditing(null); onLeave('move'); break
       default: break
     }
   }

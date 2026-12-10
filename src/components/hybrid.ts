@@ -109,6 +109,39 @@ export function focusTableCellAt(view: EditorView, from: number, pos: CellPos): 
   return false
 }
 
+/**
+ * 표 칸에서 편집기로 돌아간다 (DESIGN §23 H12). 커서는 표 바로 아래 — 고치기 전 커서 자리로 그냥 돌아가면
+ * (문서 끝에서 쓰다가 위의 표로 왔을 때) 아무 표시 없이 포커스만 거기로 가고, 다음에 친 글자가 문서 끝에 들어가며 화면이 그리로 튀었다 (TC-221).
+ * - `move` (↓ · Esc · 고치던 행이 사라졌을 때): 표 아래 줄(없으면 표의 마지막 줄 끝). 문서는 건드리지 않는다.
+ * - `enter` (마지막 행에서 Enter): 표 아래에 **새 문단을 시작할 빈 줄** — 표와 빈 줄 하나로 떨어진 빈 줄. 없으면 만든다 (되돌릴 수 있다).
+ *   표 바로 아래 줄에 글을 치면 GFM 은 그 줄을 표의 행으로 읽어 표가 원문으로 바뀐다 (`|||` 가 빈 줄을 끼우는 것과 같은 이유, H11).
+ */
+export type LeaveHow = 'enter' | 'move'
+function leaveTable(view: EditorView, wrap: HTMLElement, how: LeaveHow) {
+  lastCell.delete(view)
+  if (wrap.isConnected) {
+    const doc = view.state.doc
+    const from = view.posAtDOM(wrap)
+    let to = from
+    for (let n: SyntaxNode | null = syntaxTree(view.state).resolveInner(from, 1); n; n = n.parent) {
+      if (n.name === 'Table') { to = n.to; break }
+    }
+    const last = doc.lineAt(to)
+    const below = last.number < doc.lines ? doc.line(last.number + 1) : null
+    const blank = (l: { text: string }) => l.text.trim() === ''
+    if (how === 'move' || (below && blank(below) && below.number < doc.lines && blank(doc.line(below.number + 1)))) {
+      const pos = how === 'move' ? (below ? below.from : last.to) : doc.line(below!.number + 1).from
+      view.dispatch({ selection: { anchor: pos }, scrollIntoView: true })
+    } else {
+      // 빈 줄이 모자란다: 표 바로 아래가 글이거나 문서 끝이면 두 줄, 빈 줄 하나뿐이면 그 아래에 한 줄
+      const at = below && blank(below) ? below.to : last.to
+      const insert = below && blank(below) ? '\n' : '\n\n'
+      view.dispatch({ changes: { from: at, to: at, insert }, selection: { anchor: at + insert.length }, userEvent: 'input', scrollIntoView: true })
+    }
+  }
+  view.focus()
+}
+
 /** 표 칸에서 되돌리기 — 커서(표 밖)로 화면이 튀지 않게 스크롤을 그대로 둔다 */
 function undoInPlace(view: EditorView, isRedo: boolean) {
   const snap = view.scrollSnapshot()
@@ -132,7 +165,7 @@ function tableElement(view: EditorView, wrap: HTMLElement, h: Holder) {
     onStructure: (op: TableOp, row: number, col: number) => structure(view, wrap, h, op, row, col),
     // 되돌려서 표가 없어지면(`|||` 로 만든 표 등) 위젯과 함께 입력 칸이 사라진다 → 편집기로
     onUndo: (isRedo: boolean) => { undoInPlace(view, isRedo); if (!wrap.isConnected) view.focus() },
-    onLeave: () => { lastCell.delete(view); view.focus() },
+    onLeave: (how: LeaveHow) => leaveTable(view, wrap, how),
     onActive: (pos: CellPos) => lastCell.set(view, { wrap, h, pos }),
     focusReq: h.focusReq,
   })
