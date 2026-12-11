@@ -87,17 +87,23 @@ export interface KeyHint {
   label: string
 }
 
-/** 줄의 조건 — 자리의 성질 */
-function meets(when: string | undefined, s: ContextSpot): boolean {
+/** 줄의 조건 — 자리의 성질 · Vim 모드. 여럿이면 공백으로 띄어 모두 맞아야 (`vim markdown`) */
+function meets(when: string | undefined, s: ContextSpot, opt: HintOptions): boolean {
   if (!when) return true
-  switch (when) {
-    case 'markdown': return s.zone === 'md' && s.markdown
-    case 'hybrid': return s.zone === 'md' && s.markdown && s.mode === 'hybrid'
-    case 'mermaid': return s.zone === 'md' && s.mermaid
-    case 'writable': return !('readOnly' in s && s.readOnly)
-    default: return false
-  }
+  return when.split(' ').every((w) => {
+    switch (w) {
+      case 'markdown': return s.zone === 'md' && s.markdown
+      case 'hybrid': return s.zone === 'md' && s.markdown && s.mode === 'hybrid'
+      case 'mermaid': return s.zone === 'md' && s.mermaid
+      case 'writable': return !('readOnly' in s && s.readOnly)
+      case 'vim': return !!opt.vim
+      default: return false
+    }
+  })
 }
+
+/** 조건에 `vim` 이 든 줄 — Vim 을 켠 사람이 익히는 키라 자리의 맨 앞에 */
+const isVimHint = (when: string | undefined) => !!when && when.split(' ').includes('vim')
 
 /** 표의 keys → 안내 창의 키: 끝의 "(목차)" 같은 자리 표기를 빼고, Mac 이면 Ctrl 을 ⌘ 로 (표기만 — 키 처리는 이미 ⌘ 를 Ctrl 로 받는다) */
 export function displayKeys(keys: string, mac = false): string {
@@ -109,30 +115,33 @@ export interface HintOptions {
   /** 전역 명령(`command`)을 지금 쓸 수 있나 — 앱에서는 등록부, 테스트에서는 없음(모두 됨) */
   available?: (id: string) => boolean
   mac?: boolean
+  /** Vim 모드가 켜져 있나 — `when: 'vim'` 줄 (DESIGN §70) */
+  vim?: boolean
 }
 
-/** 자리의 자주 쓰는 키 — 표의 순서대로, 제 구역의 줄이 먼저. 최대 `MAX_HINTS` 줄 */
+/** 자리의 자주 쓰는 키 — 표의 순서대로, Vim 줄(켜져 있을 때) → 제 구역의 줄 → 나머지. 최대 `MAX_HINTS` 줄 */
 export function keyHints(place: HintPlace, spot: ContextSpot, opt: HintOptions = {}): KeyHint[] {
   const ctx = GATED.has(place) ? new Set(contextIds(spot)) : null
   const out: KeyHint[] = []
   const seen = new Set<string>()
   for (const p of PLACE_CHAIN[place] ?? [place]) {
+    const vim: KeyHint[] = []
     const home: KeyHint[] = []
     const other: KeyHint[] = []
     for (const g of SHORTCUTS) {
       for (const s of g.items) {
         const h = s.hint
         if (!h || !(typeof h.at === 'string' ? h.at === p : h.at.includes(p))) continue
-        if (!meets(h.when, spot)) continue
+        if (!meets(h.when, spot, opt)) continue
         if (s.palette && ctx && !ctx.has(s.palette)) continue
         if (s.command && opt.available && !opt.available(s.command)) continue
         const keys = displayKeys(h.keys ?? s.keys, opt.mac)
         if (seen.has(keys)) continue
         seen.add(keys)
-        ;(g.scope === HOME_SCOPE[place] ? home : other).push({ keys, label: h.label })
+        ;(isVimHint(h.when) ? vim : g.scope === HOME_SCOPE[place] ? home : other).push({ keys, label: h.label })
       }
     }
-    out.push(...home, ...other)
+    out.push(...vim, ...home, ...other)
   }
   return out.slice(0, MAX_HINTS)
 }

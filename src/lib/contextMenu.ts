@@ -66,8 +66,10 @@ export interface MarkdownSpot extends SpotBase {
   mode: 'source' | 'hybrid' | 'split' | 'preview'
   /** 커서가 GFM 표 안 */
   table: boolean
-  /** 커서 · 포커스의 문서 링크 (앱 경로). 바깥 주소는 null */
+  /** 커서 · 포커스의 링크 (보일 이름 — 앱 경로 · `#제목` · 주소). 따라갈 수 없는 것은 null */
   link: string | null
+  /** 그 링크의 종류 (DESIGN §72). 없으면 문서 링크 */
+  linkKind?: 'doc' | 'anchor' | 'web'
   /** 커서의 ```tsv-view 펜스 · 미리보기의 tsv-view 가 가리키는 표 (앱 경로) */
   tsvView: string | null
   /** 커서가 ```mermaid 펜스 안 · 다이어그램에 포커스 */
@@ -86,6 +88,8 @@ export interface TabSpot extends SpotBase {
 /** 위 어디도 아닌 곳 (빈 화면 안내 · 아무 데도 포커스가 없을 때) */
 export interface AppSpot extends SpotBase {
   zone: 'app'
+  /** 상단 막대의 Vim 단추 (DESIGN §71) — Vim 켜고 끄기 · 키 충돌 고르기만 */
+  vim?: boolean
 }
 
 export type ContextSpot = GridSpot | TreeSpot | MarkdownSpot | TabSpot | AppSpot
@@ -161,7 +165,8 @@ const VIEW_IDS: Record<MarkdownSpot['mode'], string> = { source: 'viewSource', h
 export function markdownContextIds(s: MarkdownSpot): string[] {
   const ids: string[] = []
   if (s.table) ids.push('mdTableRowBelow', 'mdTableColRight', 'mdTableDeleteRow', 'mdTableDeleteCol')
-  if (s.link) ids.push('openLinkAtCursor', 'openLinkAtCursorSide')
+  // 웹 주소는 새 브라우저 탭뿐 — "오른쪽 창에" 는 없다 (DESIGN §72)
+  if (s.link) ids.push('openLinkAtCursor', ...(s.linkKind === 'web' ? [] : ['openLinkAtCursorSide']))
   if (s.image && s.mode !== 'preview') ids.push('editorImageFromOld')
   if (s.tsvView) ids.push('openTsvViewGrid')
   if (s.json) ids.push('formatJson')
@@ -178,6 +183,8 @@ export function markdownContextIds(s: MarkdownSpot): string[] {
   ids.push('toggleSkim', 'toggleInvisibles')
   // Vim 모드 (DESIGN §62 V3) — 편집기가 있을 때. 읽기 전용 편집기도 모션 · 검색은 된다
   if (s.mode !== 'preview') ids.push('toggleVim')
+  // Vim 키 충돌 고르기 (DESIGN §71) — Vim 이 꺼져 있으면 등록부의 enabled() 가 뺀다
+  if (s.mode !== 'preview') ids.push('vimKeyConflicts')
   ids.push(...DOC_TAIL_IDS, 'saveAsTemplate')
   return s.readOnly ? ids.filter((id) => !EDIT_IDS.has(id)) : ids
 }
@@ -188,8 +195,9 @@ export function tabContextIds(s: TabSpot): string[] {
   return ['closeTab', 'closeOtherTabs', 'split', 'splitDown', 'keepTab', 'nextTab', 'prevTab', ...doc]
 }
 
-/** 어느 영역도 아닌 곳 */
-export function appContextIds(): string[] {
+/** 어느 영역도 아닌 곳. 상단의 Vim 단추면 Vim 명령만 (DESIGN §71) */
+export function appContextIds(s?: AppSpot): string[] {
+  if (s?.vim) return ['toggleVim', 'vimKeyConflicts']
   return ['newFile', 'fileSearch', 'focusTree', 'focusEditor', 'importFolder', 'palette', 'help']
 }
 
@@ -200,7 +208,7 @@ export function contextIds(s: ContextSpot): string[] {
     case 'tree': return treeContextIds(s)
     case 'md': return markdownContextIds(s)
     case 'tab': return tabContextIds(s)
-    case 'app': return appContextIds()
+    case 'app': return appContextIds(s)
   }
 }
 
@@ -228,6 +236,8 @@ export function spotAt(target: Element | null, point: SpotAnchor | null = null):
   return { zone: 'app', title: 'JayDocs' }
 }
 
+const LINK_LABEL = { doc: '링크 열기', anchor: '링크 열기 — 이 문서의 제목으로', web: '링크 열기 — 새 브라우저 탭' }
+
 /** 자리의 명령 중 지금 등록되어 있고 쓸 수 있는 것 — 순서는 자리 판단 함수의 순서 그대로 */
 export function availableContextCommands(s: ContextSpot): Command[] {
   const out: Command[] = []
@@ -236,6 +246,9 @@ export function availableContextCommands(s: ContextSpot): Command[] {
     if (!c || c.hidden || (c.enabled && !c.enabled())) continue
     // 고정한 항목이면 "고정 해제" 로 (DESIGN §49)
     if (id === 'treePin' && s.zone === 'tree') out.push({ ...c, label: s.pinned ? '파일 트리: 커서 항목 고정 해제' : '파일 트리: 커서 항목 고정 (트리 맨 위 "고정" 구역)' })
+    // 링크 항목의 이름은 링크 종류대로 (DESIGN §72)
+    else if (id === 'openLinkAtCursor' && s.zone === 'md') out.push({ ...c, label: LINK_LABEL[s.linkKind ?? 'doc'] })
+    else if (id === 'openLinkAtCursorSide' && s.zone === 'md') out.push({ ...c, label: '링크를 오른쪽 창에 열기' })
     else out.push(c)
   }
   return out

@@ -3,6 +3,7 @@ import { spotAt } from '../lib/contextMenu'
 import { getCommand, keysOf } from '../lib/commands'
 import { paneCommand } from '../lib/paneCommands'
 import { subscribeDialogs, dialogOpen } from '../lib/dialogs'
+import { onVimMode, vimOn } from '../lib/vimMode'
 import {
   PLACE_TITLE, displayKeys, hintFooter, hintPlace, isMac, keyHints, narrowPlaceAt, setKeyHintsFolded, toggleKeyHints, useKeyHintsState,
   type HintPlace, type KeyHint,
@@ -32,7 +33,7 @@ function readView(): View {
   const target = ae && ae !== document.body && !ae.closest('.key-hints') ? ae : null
   const spot = spotAt(target)
   const place = hintPlace(spot, narrowPlaceAt(target))
-  return { place, items: keyHints(place, spot, { available, mac: MAC }), footer: hintFooter(place, MAC) }
+  return { place, items: keyHints(place, spot, { available, mac: MAC, vim: vimOn() }), footer: hintFooter(place, MAC) }
 }
 
 const sig = (v: View) => v.place + '\n' + [...v.items, ...v.footer].map((h) => `${h.keys}\t${h.label}`).join('\n')
@@ -68,7 +69,9 @@ export function KeyHints({ hidden }: { hidden: boolean }) {
     document.addEventListener('pointerup', soon)
     document.addEventListener('keyup', idle)
     window.addEventListener('resize', soon)
+    const offVim = onVimMode(soon) // Vim 을 켜고 끄면 Vim 줄(DESIGN §70)이 들고 난다
     return () => {
+      offVim()
       window.clearTimeout(timer)
       document.removeEventListener('focusin', soon)
       document.removeEventListener('pointerup', soon)

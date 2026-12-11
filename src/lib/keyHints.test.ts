@@ -22,7 +22,7 @@ describe('단축키 표의 hint', () => {
     for (const s of rows) {
       const at = typeof s.hint!.at === 'string' ? [s.hint!.at] : s.hint!.at
       for (const p of at) expect(places.has(p), `${s.keys} → ${p}`).toBe(true)
-      if (s.hint!.when) expect(['markdown', 'hybrid', 'mermaid', 'writable']).toContain(s.hint!.when)
+      for (const w of s.hint!.when?.split(' ') ?? []) expect(['markdown', 'hybrid', 'mermaid', 'writable', 'vim']).toContain(w)
       expect(s.hint!.label.length, s.keys).toBeLessThanOrEqual(24)
     }
   })
@@ -104,6 +104,16 @@ describe('자리의 키', () => {
     const ro = keysAt('tree', tree({ writable: false, mountAlias: 'a' }))
     expect(ro).not.toContain('F2')
     expect(ro).not.toContain('Delete')
+  })
+  it('Vim 키 (DESIGN §70) — 켜져 있을 때만, 편집기 자리의 맨 앞. za 는 .md 만', () => {
+    expect(keysAt('md', md())).not.toContain('gt / gT')
+    const k = keyHints('md', md(), { vim: true }).map((h) => h.keys)
+    expect(k.slice(0, 3)).toEqual([':vs / :sp', 'gt / gT', 'za'])
+    expect(k.length).toBeLessThanOrEqual(MAX_HINTS)
+    const txt = keyHints('md', md({ markdown: false, mode: 'source' }), { vim: true }).map((h) => h.keys)
+    expect(txt).toContain('gt / gT')
+    expect(txt).not.toContain('za')
+    expect(keyHints('grid', grid(), { vim: true }).map((h) => h.keys)).not.toContain('gt / gT')
   })
   it('전역 명령은 지금 쓸 수 없으면 뺀다', () => {
     const k = keyHints('md', md(), { available: (id) => id !== 'toggleSkim' }).map((h) => h.keys)

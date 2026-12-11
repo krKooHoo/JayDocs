@@ -15,7 +15,8 @@ import { issueKey, validateTable } from '../lib/tsv/validate'
 import { setCell } from '../lib/tsv/edits'
 import { sanitizeFor, tableFormatOf } from '../lib/tsv/table'
 import type { TsvTable } from '../lib/tsv/model'
-import { isDocName } from '../lib/filetypes.mjs'
+import { resolveLink } from '../lib/md/links'
+import { mdLink } from './MdLink'
 import { codeLangOf } from '../lib/code/langs'
 import { minCellWidth } from '../lib/cellWidth'
 import { CodeBlock } from './CodeBlock'
@@ -516,16 +517,7 @@ export function TsvView({ body, mdPath }: { body: string; mdPath: string }) {
   )
 }
 
-// ---------------------------------------------------------------- 링크 · 이미지
-/** 마크다운 링크는 그 md 파일 위치 기준. `/` 로 시작하면 그 md 가 속한 루트(주 폴더 또는 가져온 폴더) 기준 */
-export function resolveLink(rawHref: string, mdPath: string): string {
-  // react-markdown 이 한글 등을 %XX 로 바꿔 넘긴다 → 파일 경로로 되돌린다
-  let href = rawHref
-  try { href = decodeURIComponent(rawHref) } catch { /* 잘못된 % 는 그대로 */ }
-  if (href.startsWith('/')) return resolveViewPath(href, mdPath)
-  return resolveViewPath(href.startsWith('./') || href.startsWith('../') ? href : './' + href, mdPath)
-}
-
+// ---------------------------------------------------------------- 이미지
 function isExternal(src: string) {
   return /^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('//')
 }
@@ -600,16 +592,7 @@ export function mdComponents(mdPath: string, weight: MdWeight = 'rich'): Compone
       if (lang) return <CodeBlock lang={lang} code={src} className={className} {...rest} />
       return <code className={className} {...rest}>{children}</code>
     },
-    a: ({ node, href, children, ...rest }) => {
-      if (href && !/^[a-z][a-z0-9+.-]*:/i.test(href) && !href.startsWith('#')) {
-        const target = resolveLink(href.split('#')[0], mdPath)
-        if (isDocName(target)) {
-          // data-doc-link: 맥락 메뉴 · 팔레트의 "링크 열기 · 오른쪽 창에 열기" 가 읽는다 (DESIGN §40)
-          return <a href={href} data-doc-link={target} {...rest} onClick={(e) => { e.preventDefault(); openPath(target) }}>{children}</a>
-        }
-      }
-      return <a href={href} target="_blank" rel="noreferrer" {...rest}>{children}</a>
-    },
+    a: mdLink(mdPath),
     img: ({ node, src, alt, ...rest }) => (typeof src === 'string' ? <LocalImage src={src} mdPath={mdPath} alt={alt} {...rest} /> : null),
   }
 }

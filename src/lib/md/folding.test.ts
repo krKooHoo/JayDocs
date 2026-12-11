@@ -6,7 +6,7 @@ import { foldedRanges } from '@codemirror/language'
 import { outlineOf } from './outline'
 import {
   foldAllSections, foldSectionAtCursor, foldedHeadingLines, foldedKeys, headingAt, headingKeys, mdFolding, parentHeading,
-  restoreFolds, unfoldAllSections, unfoldSectionAtCursor,
+  restoreFolds, toggleSectionAtCursor, unfoldAllSections, unfoldSectionAtCursor,
 } from './folding'
 
 /** 제목 접기 (ADOPT C1 · DESIGN §52) — 편집기 없이 상태만 (dispatch 는 state.update) */
@@ -85,6 +85,15 @@ describe('접기 · 펴기', () => {
   it('첫 제목 앞 · 빈 절은 접지 않는다', () => {
     expect(foldSectionAtCursor(fakeView('머리말\n# 제목\n', 1))).toBe(false)
     expect(foldSectionAtCursor(fakeView('# 하나\n# 둘\n글', 1))).toBe(false)
+  })
+  it('za 토글 (DESIGN §70) — 접혀 있으면 펴고 아니면 접는다, 바깥 절로 올라가지 않는다', () => {
+    const v = fakeView(DOC, 4)
+    expect(toggleSectionAtCursor(v)).toBe(true)
+    expect(folds(v)).toEqual([[3, 7]])
+    expect(toggleSectionAtCursor(v)).toBe(true)
+    expect(folds(v)).toEqual([])
+    expect(toggleSectionAtCursor(fakeView('머리말\n# 제목\n글', 1))).toBe(false)
+    expect(toggleSectionAtCursor(fakeView('# 하나\n# 둘\n글', 1))).toBe(false)
   })
 })
 

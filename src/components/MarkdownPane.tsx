@@ -10,7 +10,9 @@ import { noteLineJump, registerLineSource } from '../lib/navHistory'
 import { foldAllSections, foldSectionAtCursor, foldedKeys, hasFoldEffects, loadFolds, restoreFolds, saveFolds, unfoldAllSections, unfoldSectionAtCursor } from '../lib/md/folding'
 import { runSectionAction, type SectionAction } from '../lib/md/sections'
 import { invisiblesExtension, invisiblesOn, onInvisibles } from '../lib/invisibles'
-import { attachScrollSync, useScrollSync } from '../lib/md/scrollSync'
+import { lineNumbersComp, lineNumbersExtension, onLineNumbers } from '../lib/lineNumbers'
+import { attachScrollSync, scrollSyncOn, useScrollSync } from '../lib/md/scrollSync'
+import { jumpToHeading, scrollPreviewSoon } from '../lib/md/followLink'
 import { attachCursorMark, useCursorMark } from '../lib/md/cursorMark'
 import { onVimMode, useVimStatus, vimComp, vimExtension } from '../lib/vimMode'
 import { isSkimPath, useSkimPanelState } from '../lib/skim/panel'
@@ -230,18 +232,27 @@ export function MarkdownPane({ path, onSplit }: { path: string; onSplit: () => v
       if (from === source) return
       view.dispatch({ changes, annotations: [remote.of(true), Transaction.addToHistory.of(false)] })
     })
-    // 빠른 열기 `이름:12` · `#제목`, 전체 검색 결과 (DESIGN §47) — 그 줄(맞은 자리)을 고르고 편집기 가운데로
+    // 제목 접기 (DESIGN §52) — 이 문서에서 접어 둔 절을 다시 접는다. 줄 요청보다 먼저: 접힌 절 안으로 가면 펴진다
+    if (isMd) restoreFolds(view, loadFolds(path))
+    // 빠른 열기 `이름:12` · `#제목`, 전체 검색 결과 (DESIGN §47) — 그 줄(맞은 자리)을 고르고 편집기 가운데로.
+    // 링크의 `#제목` (§72) 은 제목을 찾아 맨 위로 — 미리보기도 따라간다
     const unLine = onLineRequest(path, (t) => {
-      const doc = view.state.doc
-      const ln = doc.line(Math.min(Math.max(1, t.line), doc.lines))
-      const from = Math.min(ln.from + (t.col ?? 0), ln.to)
-      const to = Math.min(from + (t.len ?? 0), ln.to)
-      view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: 'center' }) })
+      if ((t.only && t.only !== view) || t.except === view) return false
+      if (t.tab && t.tab !== view.dom.closest<HTMLElement>('[data-tab-id]')?.dataset.tabId) return false
+      if (t.anchor !== undefined) {
+        if (!jumpToHeading(view, path, t.anchor, !!t.record)) return
+        const m = modeRef.current
+        if (m === 'preview' || (m === 'split' && !scrollSyncOn())) scrollPreviewSoon(root.current, t.anchor)
+      } else {
+        const doc = view.state.doc
+        const ln = doc.line(Math.min(Math.max(1, t.line), doc.lines))
+        const from = Math.min(ln.from + (t.col ?? 0), ln.to)
+        const to = Math.min(from + (t.len ?? 0), ln.to)
+        view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: 'center' }) })
+      }
       // 창을 여는 쪽(Workbench)도 포커스를 옮긴다 — 그 뒤에 편집기로
       window.setTimeout(() => { if (view.dom.isConnected) view.focus() }, 60)
     })
-    // 제목 접기 (DESIGN §52) — 이 문서에서 접어 둔 절을 다시 접는다
-    if (isMd) restoreFolds(view, loadFolds(path))
     // 뒤로 · 앞으로 (DESIGN §50) — 문서를 떠날 때 커서 줄을 적는다
     const unSource = registerLineSource(path, {
       line: () => view.state.doc.lineAt(view.state.selection.main.head).number,
@@ -251,7 +262,10 @@ export function MarkdownPane({ path, onSplit }: { path: string; onSplit: () => v
     const unInv = onInvisibles(() => view.dispatch({ effects: invComp.current.reconfigure(invisiblesOn() ? invisiblesExtension() : []) }))
     // Vim 모드 켜고 끄기 (DESIGN §62) — 열린 편집기 모두. 커서 · 되돌리기 이력은 남는다
     const unVim = onVimMode(() => view.dispatch({ effects: vimComp.reconfigure(vimExtension()) }))
+    // 줄 번호 바꾸기 (DESIGN §69) — 열린 편집기 모두
+    const unNum = onLineNumbers(() => view.dispatch({ effects: lineNumbersComp.reconfigure(lineNumbersExtension()) }))
     return () => {
+      unNum()
       unVim()
       unInv()
       window.clearTimeout(foldTimer)

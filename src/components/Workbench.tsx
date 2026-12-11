@@ -4,8 +4,8 @@ import type { TreeEntry } from '../lib/backend'
 import { cmdTitle, keysOf, registerCommands, runCommand } from '../lib/commands'
 import { askConfirm, dialogOpen } from '../lib/dialogs'
 import { recordRecentFile } from '../lib/recents'
-import { paneAction, requestLine, requestQuickLook, requestTreeFilter, requestTreeOpenSide, sendToPane, setOpener } from '../lib/nav'
-import { navCan, navGo, navHistory, noteDocChange, noteRename, resetNavHistory } from '../lib/navHistory'
+import { paneAction, requestLine, requestQuickLook, requestTreeFilter, requestTreeOpenSide, requestTreeReveal, sendToPane, setOpener } from '../lib/nav'
+import { navCanGo, navGo, noteDocChange, noteRename, resetNavHistory } from '../lib/navHistory'
 import { isTsvPath, store, useDirtyPaths } from '../store/documents'
 import { isMarkdownPath } from '../lib/cm'
 import { fileTypeOf } from '../lib/filetypes.mjs'
@@ -24,6 +24,7 @@ import { SUMMARY_KEYS, SUMMARY_LABELS, toggleSummaryKey, useSummaryKeys } from '
 import { confirmConvertToUtf8, reopenAs } from './ReadOnlyBanner'
 import { REOPEN_ENCODINGS } from '../lib/encodings'
 import { invisiblesOn, toggleInvisibles, useInvisibles } from '../lib/invisibles'
+import { cycleLineNumbers, lineNumbersCommandLabel, useLineNumbersMode } from '../lib/lineNumbers'
 import { scrollSyncOn, toggleScrollSync, useScrollSync } from '../lib/md/scrollSync'
 import { cursorMarkOn, toggleCursorMark, useCursorMark } from '../lib/md/cursorMark'
 import { toggleVim, useVimMode, vimOn } from '../lib/vimMode'
@@ -32,9 +33,11 @@ import { revertTextInView } from '../lib/revert'
 import { PANE_COMMANDS, type PaneScope } from '../lib/paneCommands'
 import { registerSpotReader, type SpotReader, type TabSpot } from '../lib/contextMenu'
 import { currentLink, currentTsvView } from './mdContext'
+import { followLink } from '../lib/md/followLink'
 import { EMPTY_TRACK, notePaneFocus, otherPaneTarget, type PaneFocusTrack } from '../lib/paneFocus'
 import { focusEnterPlan, focusModeOn, setFocusMode, useFocusMode, type FocusRestore } from '../lib/focusMode'
 import { pinnedConfig, toggleTransientTabs, transientSlot, transientTabsOn, useTransientTabs, type TabInfo } from '../lib/transientTabs'
+import { paneInDirection, type PaneBox, type PaneDir } from '../lib/paneDirection'
 
 /** 마크다운 표 팔레트 명령: id · 동작 · 이름 · 키(표시용, 그리드와 같다). 열은 키가 없다 (DESIGN §41 K2) */
 const MD_TABLE_COMMANDS: [string, TableOp, string, string | undefined][] = [
@@ -155,8 +158,23 @@ function findBorder(model: Model, component: string): { border: BorderNode; tab:
   return found
 }
 
-function focusLater(selector: string) {
-  window.setTimeout(() => document.querySelector<HTMLElement>(selector)?.focus(), 60)
+/** 보이는 그것에 포커스를 주고, 받았는지 돌려준다 */
+function focusNow(selector: string): boolean {
+  const el = document.querySelector<HTMLElement>(selector)
+  if (!el || el.offsetParent === null) return false
+  el.focus()
+  // 받은 그것이 곧바로 넘길 수 있다(트리 → 이름 거르기 칸) — 포커스가 같은 패널(flexlayout 탭 내용) 안에 있으면 받은 것으로.
+  // 다시 부르면 넘긴 포커스를 도로 가져온다(DESIGN §74)
+  const box = el.closest('.flexlayout__tab') ?? el
+  return box.contains(document.activeElement)
+}
+
+/**
+ * 막 편 패널(트리 …)에 포커스. 그려지는 데 걸리는 시간이 들쭉날쭉해(큰 폴더 · 집중 모드에서 나올 때) 받을 때까지 몇 번 다시 시도한다 —
+ * 전에는 60ms 뒤 한 번뿐이라 늦게 그려지면 포커스가 사라졌다(DESIGN §73 F6). 문서 창의 `focusTabPane` 과 같은 꼴
+ */
+function focusLater(selector: string, tries = 10) {
+  window.setTimeout(() => { if (!focusNow(selector) && tries > 0) focusLater(selector, tries - 1) }, 40)
 }
 
 /**
@@ -181,6 +199,9 @@ function tabButtonId(tabId: string) {
 }
 
 const DOC_COMPONENTS = new Set(['md', 'tsv'])
+
+/** 방향 포커스(DESIGN §70)에서 파일 트리의 자리 id — 탭 묶음 id 와 겹치지 않게 */
+const PANE_TREE = ' tree'
 
 export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p, ref) {
   // 글자를 칠 때마다가 아니라 저장 안 한 문서의 구성이 바뀔 때만 다시 그린다 (트리 · 탭 제목의 ●)
@@ -288,25 +309,29 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
   /** 뒤로(-1) · 앞으로(+1) — 그 문서를 열고(탭이 있으면 그 탭), 글 문서면 그 줄로. 없어진 문서는 건너뛴다 */
   const treeRef = useRef(p.tree)
   treeRef.current = p.tree
-  const goNav = useCallback((dir: -1 | 1) => {
+  /** 뒤로 · 앞으로가 건너뛸 "없어진 문서" — 트리에 있는 파일인가 */
+  const treeHas = useCallback(() => {
     const files = new Set<string>()
     const walk = (list: TreeEntry[]) => { for (const e of list) { if (e.type === 'file') files.add(e.path); else walk(e.children ?? []) } }
     walk(treeRef.current)
-    const ok = navGo(dir, activePath(), (path) => files.has(path), (loc, sameDoc) => {
+    return (path: string) => files.has(path)
+  }, [])
+  const goNav = useCallback((dir: -1 | 1) => {
+    const ok = navGo(dir, activePath(), treeHas(), (loc, sameDoc) => {
       if (!sameDoc) openFile(loc.path, true)
       if (loc.line) requestLine(loc.path, { line: loc.line })
     })
     if (!ok) notify(dir < 0 ? '더 뒤로 갈 곳이 없습니다' : '더 앞으로 갈 곳이 없습니다', { key: 'nav' })
-  }, [activePath, openFile])
+  }, [activePath, openFile, treeHas])
 
   /**
    * 오른쪽 창에 열기 (DESIGN §38, `Ctrl+Enter`). 다른 탭 묶음이 있으면 거기에(활성 묶음의 오른쪽 · 다음 것 먼저), 없으면 오른쪽에 새 묶음.
-   * 그 묶음에 이미 열려 있으면 그 탭을 고른다. 포커스는 연 창으로
+   * 그 묶음에 이미 열려 있으면 그 탭을 고른다. 포커스는 연 창으로. 연 탭의 id 를 돌려준다(링크의 `#제목` 을 그 탭에만 보내게, DESIGN §74)
    */
-  const openFileSide = useCallback((path: string) => {
+  const openFileSide = useCallback((path: string): string | undefined => {
     recordRecentFile(p.layoutId, path)
     const active = activeTabSet()
-    if (!active) { openFile(path, true); return }
+    if (!active) { openFile(path, true); return undefined }
     const sets: TabSetNode[] = []
     model.visitNodes((n: Node) => { if (n.getType() === 'tabset') sets.push(n as TabSetNode) })
     const i = sets.indexOf(active)
@@ -324,6 +349,7 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
       if (parent?.getType() === 'tabset') model.doAction(Actions.setActiveTabset(parent.getId()))
       focusTabPane(tab.getId(), 25)
     }
+    return tab?.getId()
   }, [model, activeTabSet, openFile, selectTab, p.layoutId])
 
   /** 지금 문서를 오른쪽(`Ctrl+\`) · 아래(DESIGN §60 — 표 두 개를 위아래로 비교) 창에도 연다 */
@@ -412,9 +438,9 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
   }, [model])
 
   const focusPanel = useCallback((component: string, selector: string) => {
-    // 이미 펴져 있으면 바로, 아니면 그려진 뒤에
-    if (toggleBorder(component, true)) document.querySelector<HTMLElement>(selector)?.focus()
-    else focusLater(selector)
+    // 이미 펴져 있으면 바로, 아니면(또는 아직 못 받으면) 그려진 뒤에
+    if (toggleBorder(component, true) && focusNow(selector)) return
+    focusLater(selector)
   }, [toggleBorder])
   const focusTree = useCallback(() => focusPanel('tree', '[data-focus-target="tree"]'), [focusPanel])
   /**
@@ -566,6 +592,79 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
   }, [model, activeTabSet, toggleBorder, focusEditor])
   const focusMode = useFocusMode()
 
+  /** 마지막으로 포커스가 있던 자리(트리 · 문서 창) — 방향 포커스를 팔레트에서 부르면 포커스가 팔레트 칸에 있다 */
+  const lastZone = useRef<string | null>(null)
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const el = e.target instanceof Element ? e.target : null
+      if (el?.closest('.tree')) { lastZone.current = PANE_TREE; return }
+      const tabId = el?.closest<HTMLElement>('[data-tab-id]')?.dataset.tabId
+      const parent = tabId ? model.getNodeById(tabId)?.getParent() : undefined
+      if (parent instanceof TabSetNode) lastZone.current = parent.getId()
+    }
+    document.addEventListener('focusin', onFocus)
+    return () => document.removeEventListener('focusin', onFocus)
+  }, [model])
+  /**
+   * 방향으로 창 옮기기 (DESIGN §70) — 문서가 열린 탭 묶음들의 화면 자리(rect)로 그쪽에서 가장 가까운 묶음으로. 왼쪽 끝에서 왼쪽은 파일 트리(펴져 있을 때).
+   * 같은 거리면 앞에 쓰던 창(트리에서 오면 마지막으로 쓰던 창). 포커스는 F6 과 같은 길(`setActiveTabset` → `focusTabPane`)
+   */
+  const focusPaneDir = useCallback((dir: PaneDir) => {
+    const TREE = PANE_TREE
+    const boxes: PaneBox[] = []
+    const box = (id: string, el: Element | null) => {
+      const r = el?.getBoundingClientRect()
+      if (r && r.width > 0 && r.height > 0) boxes.push({ id, left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+    }
+    const maxed = model.getMaximizedTabset() // 집중 모드 — 보이는 창만
+    model.visitNodes((n: Node) => {
+      if (!(n instanceof TabSetNode) || (maxed && n !== maxed)) return
+      const sel = n.getSelectedNode()
+      if (sel instanceof TabNode && DOC_COMPONENTS.has(sel.getComponent() ?? '')) box(n.getId(), document.getElementById('flexlayout-tab-' + sel.getId().replace(/\s/g, '_')))
+    })
+    if ((findBorder(model, 'tree')?.border.getSelected() ?? -1) >= 0) box(TREE, document.querySelector('.tree'))
+    // 지금 자리 — 포커스가 든 트리 · 문서 창, 그 밖(팔레트 등)이면 마지막으로 있던 자리, 없으면 활성 탭 묶음
+    const ae = document.activeElement as HTMLElement | null
+    const tabId = ae?.closest<HTMLElement>('[data-tab-id]')?.dataset.tabId
+    const from = ae?.closest('.tree') ? TREE : (tabId ? model.getNodeById(tabId)?.getParent()?.getId() : undefined) ?? lastZone.current ?? model.getActiveTabset()?.getId()
+    const here = boxes.find((b) => b.id === from) ?? boxes.find((b) => b.id === model.getActiveTabset()?.getId())
+    if (!here) { focusEditor(); return }
+    const target = paneInDirection(here, boxes, dir, from === TREE ? paneTrack.current.cur : paneTrack.current.prev)
+    if (!target) {
+      if (boxes.length < 2) notify('옮겨 갈 다른 창이 없습니다 — 오른쪽에 분할은 Ctrl+\\', { key: 'otherPane' })
+      return
+    }
+    if (target === TREE) { focusTree(); return }
+    const ts = model.getNodeById(target)
+    const tab = ts instanceof TabSetNode ? ts.getSelectedNode() : undefined
+    if (!tab) return
+    model.doAction(Actions.setActiveTabset(target))
+    focusTabPane(tab.getId())
+  }, [model, focusEditor, focusTree])
+
+  /** 저장하고 탭 닫기 (Vim `:wq` · `:x`) — 저장 안 한 것만 저장한다. 저장하지 못했으면(충돌 · 읽기 전용 · 오류) 닫지 않는다 */
+  const saveCloseActive = useCallback(async () => {
+    const tab = activeTab()
+    const path = activePath()
+    if (!tab) return
+    if (path && store.isDirty(path)) {
+      await store.save(path)
+      if (store.isDirty(path)) { notify(`저장하지 못해 닫지 않았습니다 — ${baseName(path)}`, { key: 'saveClose' }); return }
+    }
+    void closeTab(tab.getId())
+  }, [activeTab, activePath, closeTab])
+
+  // 창 · 탭 명령 (DESIGN §70) — 방향 포커스는 키 없이 팔레트(설치한 앱 창의 Vim 에서는 Ctrl-w h/j/k/l). 숨은 둘은 Vim 의 `:` 명령이 부른다
+  useEffect(() => registerCommands([
+    { id: 'focusPaneLeft', label: '포커스: 왼쪽 창 (탭 묶음 · 왼쪽 끝에서는 파일 트리)', run: () => focusPaneDir('left') },
+    { id: 'focusPaneRight', label: '포커스: 오른쪽 창', run: () => focusPaneDir('right') },
+    { id: 'focusPaneUp', label: '포커스: 위 창', run: () => focusPaneDir('up') },
+    { id: 'focusPaneDown', label: '포커스: 아래 창', run: () => focusPaneDir('down') },
+    // 그 탭을 활성으로 — Vim 명령이 제 편집기의 탭에서 돌게 (포커스는 그대로)
+    { id: 'activateTab', label: '탭 고르기', hidden: true, run: (id) => { const n = typeof id === 'string' ? model.getNodeById(id) : undefined; if (n instanceof TabNode && n !== activeTab()) selectTab(n) } },
+    { id: 'saveCloseTab', label: '저장하고 탭 닫기', hidden: true, run: () => void saveCloseActive() },
+  ]), [focusPaneDir, saveCloseActive, model, activeTab, selectTab])
+
   useEffect(() => registerCommands([
     { id: 'split', label: '오른쪽에 분할', run: () => splitActive('right'), enabled: () => activePath() !== null },
     { id: 'splitDown', label: '아래에 분할 (이 문서를 아래 창에도 연다 — 표 두 개를 위아래로 비교)', run: () => splitActive('down'), enabled: () => activePath() !== null },
@@ -574,15 +673,17 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
     ...Array.from({ length: 9 }, (_, i) => ({ id: `tab${i + 1}`, label: `${i + 1}번째 탭`, hidden: true, run: () => selectTabIndex(i) })),
     { id: 'closeTab', label: '현재 문서 닫기 (탭 닫기)', run: closeActive },
     { id: 'closeOtherTabs', label: '다른 탭 닫기 (같은 탭 묶음에서 이 탭만 남긴다)', run: () => void closeOthers(), enabled: () => (activeTabSet()?.getChildren().length ?? 0) > 1 },
-    // 커서 · 포커스의 문서 링크 · tsv-view (맥락 메뉴 · DESIGN §40) — 미리보기의 링크에 포커스가 있으면 그것, 아니면 마지막 마크다운 편집기의 커서
-    { id: 'openLinkAtCursor', label: '커서의 링크 열기 (문서 링크)', run: () => { const t = currentLink(); if (t) openFile(t, true) }, enabled: () => currentLink() !== null },
-    { id: 'openLinkAtCursorSide', label: '커서의 링크를 오른쪽 창에 열기', run: () => { const t = currentLink(); if (t) openFileSide(t) }, enabled: () => currentLink() !== null },
+    // 커서 · 포커스의 링크 · tsv-view (맥락 메뉴 · DESIGN §40) — 미리보기의 링크에 포커스가 있으면 그것, 아니면 마지막 마크다운 편집기의 커서.
+    // 문서 · `#제목` · 웹 주소 (DESIGN §72)
+    { id: 'openLinkAtCursor', label: '커서의 링크 열기 (문서 · #제목 · 웹 주소)', run: () => { const t = currentLink(); if (t) followLink(t.link, { view: t.view }) }, enabled: () => currentLink() !== null },
+    { id: 'openLinkAtCursorSide', label: '커서의 링크를 오른쪽 창에 열기 (문서 · #제목)', run: () => { const t = currentLink(); if (t) followLink(t.link, { view: t.view, side: openFileSide }) }, enabled: () => { const t = currentLink(); return !!t && t.link.kind !== 'web' } },
     { id: 'openTsvViewGrid', label: 'tsv-view 의 표를 그리드로 열기 (커서의 tsv-view 펜스 · 고른 셀)', run: () => { const t = currentTsvView(); if (t) openFile(t, true) }, enabled: () => currentTsvView() !== null },
     // 트리에 포커스가 있을 때 접으면 포커스가 body 로 빠진다 — 문서 창(없으면 빈 화면 안내)으로 보낸다
     { id: 'toggleTree', label: '파일 트리 접기 / 펴기', run: () => { toggleBorder('tree'); window.setTimeout(() => { const ae = document.activeElement as HTMLElement | null; if (!ae || ae === document.body || ae.offsetParent === null) focusEditor() }, 60) } },
-    { id: 'focusTree', label: '파일 트리로 포커스', run: focusTree },
-    { id: 'navBack', label: '뒤로 — 앞에 있던 문서 · 자리로 (파일 열기 · 탭 · 제목 이동을 되짚는다)', run: () => goNav(-1), enabled: () => navCan(navHistory(), -1) },
-    { id: 'navForward', label: '앞으로 — 뒤로 오기 전의 문서 · 자리로', run: () => goNav(1), enabled: () => navCan(navHistory(), 1) },
+    // 트리 커서를 지금 문서로 옮기고 보이게 한 뒤 포커스 (DESIGN §73 F6 — VS Code 와 같다). 창 옮기기(Ctrl-w h · F6)는 커서를 그대로 둔다
+    { id: 'focusTree', label: '파일 트리로 포커스', run: () => { requestTreeReveal(); focusTree() } },
+    { id: 'navBack', label: '뒤로 — 앞에 있던 문서 · 자리로 (파일 열기 · 탭 · 제목 이동을 되짚는다)', run: () => goNav(-1), enabled: () => navCanGo(-1, activePath(), treeHas()) },
+    { id: 'navForward', label: '앞으로 — 뒤로 오기 전의 문서 · 자리로', run: () => goNav(1), enabled: () => navCanGo(1, activePath(), treeHas()) },
     { id: 'openTreeCursorSide', label: '파일 트리 커서의 파일을 오른쪽 창에 열기', run: requestTreeOpenSide },
     { id: 'treeFilter', label: '파일 트리: 이름으로 거르기 (트리 위 필터 칸)', run: () => { focusTree(); requestTreeFilter('focus') } },
     { id: 'treeFilterDirty', label: '파일 트리: 저장 안 한 것만 보기 켜기 / 끄기', run: () => { focusTree(); requestTreeFilter('dirty') } },
@@ -615,7 +716,7 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
       enabled: () => { const path = activePath(); return !!path && isMarkdownPath(path) && !store.isReadOnly(path) },
     })),
     { id: 'refreshSkim', label: '훑어보기 패널 새로 고침 (큰 문서는 자동으로 다시 그리지 않는다)', run: refreshSkimPanels, enabled: () => skimPanelState().on },
-  ]), [splitActive, activePath, cycleTab, selectTabIndex, closeActive, closeOthers, activeTabSet, openFile, openFileSide, toggleBorder, focusTree, focusEditor, focusPathBar, revertActive, canRevert, cyclePane, focusOtherPane, toggleFocusMode, toggleSkim, goNav])
+  ]), [splitActive, activePath, cycleTab, selectTabIndex, closeActive, closeOthers, activeTabSet, openFile, openFileSide, toggleBorder, focusTree, focusEditor, focusPathBar, revertActive, canRevert, cyclePane, focusOtherPane, toggleFocusMode, toggleSkim, goNav, treeHas])
 
   // 상태 줄 (DESIGN §32): 선택 요약에 보일 계산 켜고 끄기 · UTF-8 로 바꿔 저장. 이름이 지금 상태를 따라가게 다시 등록한다
   const summaryKeys = useSummaryKeys()
@@ -677,6 +778,19 @@ export const Workbench = forwardRef<WorkbenchHandle, Props>(function Workbench(p
       },
     },
   ]), [summaryKeys, activePath, activeTab, pinTabs, invOn, syncOn, markOn, tabsOn, vimState])
+
+  // 줄 번호 (DESIGN §69) — 끔 → 번호 → 번호 + 거리. 이름이 다음 상태를 보이게 다시 등록한다. 키 없음(드문 동작)
+  const lineNumbers = useLineNumbersMode()
+  useEffect(() => registerCommands([
+    {
+      id: 'cycleLineNumbers',
+      label: lineNumbersCommandLabel(),
+      run: () => {
+        const mode = cycleLineNumbers()
+        notify(mode === 'off' ? '줄 번호를 숨깁니다' : mode === 'abs' ? '줄 번호를 보입니다' : '줄 번호와 커서 줄과의 거리를 보입니다 — 커서 줄은 0', { key: 'lineNumbers' })
+      },
+    },
+  ]), [lineNumbers])
 
   // 창 막대 단추의 팔레트 명령 (DESIGN §36) — 활성 탭의 창 하나에만 보낸다. 충돌 배너의 두 선택도 팔레트에
   useEffect(() => {

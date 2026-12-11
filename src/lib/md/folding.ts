@@ -101,6 +101,14 @@ export function unfoldSectionAtCursor(view: EditorView): boolean {
   return true
 }
 
+/** Vim `za` (DESIGN §70) — 커서가 든 절이 접혀 있으면 펴고, 아니면 접는다. 첫 제목 앞이거나 빈 절이면 false */
+export function toggleSectionAtCursor(view: EditorView): boolean {
+  const items = outlineOf(view.state)
+  const i = headingAt(items, view.state.selection.main.head)
+  if (i < 0) return false
+  return unfoldHeading(view, items[i]) || foldHeading(view, items[i])
+}
+
 /** 모든 제목 절을 접는다 (팔레트) — 펴면 그 아래 제목들이 접힌 채로 보인다, 개요처럼 */
 export function foldAllSections(view: EditorView): boolean {
   const effects: StateEffect<unknown>[] = []

@@ -1,0 +1,90 @@
+diff --git a/node_modules/@replit/codemirror-vim/dist/index.cjs b/node_modules/@replit/codemirror-vim/dist/index.cjs
+index 88ec9b9..7ac466b 100644
+--- a/node_modules/@replit/codemirror-vim/dist/index.cjs
++++ b/node_modules/@replit/codemirror-vim/dist/index.cjs
+@@ -120,7 +120,15 @@ function dispatchChange(cm, transaction) {
+     else {
+         transaction.userEvent = type;
+     }
+-    return view.dispatch(transaction);
++    // vim's own edits are labelled like an input method composition (to group
++    // them in undo history); onChange must tell them apart from a real one
++    cm.$dispatchingChange = true;
++    try {
++        return view.dispatch(transaction);
++    }
++    finally {
++        cm.$dispatchingChange = false;
++    }
+ }
+ function runHistoryCommand(cm, revert) {
+     var _a;
+@@ -630,11 +638,23 @@ class CodeMirror {
+             this.virtualSelection.ranges = this.virtualSelection.ranges.map(range => range.map(update.changes));
+         }
+         var curOp = this.curOp = this.curOp || {};
++        // An input method rewrites the characters it is composing (Korean:
++        // ㄴ → 나 → 난 → 나느 → 는). Mark those changes and pass the text each
++        // one replaced right before the cursor, so that vim records only the
++        // result for `.` and macros.
++        var compose = !this.$dispatchingChange && update.transactions.length > 0 &&
++            update.transactions.every(tr => !tr.docChanged || tr.isUserEvent("input.type.compose"));
++        var startSel = update.startState.selection.main;
+         update.changes.iterChanges((fromA, toA, fromB, toB, text) => {
+             if (curOp.$changeStart == null || curOp.$changeStart > fromB)
+                 curOp.$changeStart = fromB;
+             this.$lastChangeEndOffset = toB;
+             var change = { text: text.toJSON() };
++            if (compose) {
++                change.origin = "*compose";
++                if (toA > fromA && startSel.empty && toA == startSel.head)
++                    change.removed = update.startState.doc.slice(fromA, toA).toJSON();
++            }
+             if (!curOp.lastChange) {
+                 curOp.lastChange = curOp.change = change;
+             }
+diff --git a/node_modules/@replit/codemirror-vim/dist/index.js b/node_modules/@replit/codemirror-vim/dist/index.js
+index f0b243a..72d27f1 100644
+--- a/node_modules/@replit/codemirror-vim/dist/index.js
++++ b/node_modules/@replit/codemirror-vim/dist/index.js
+@@ -100,7 +100,15 @@ function dispatchChange(cm, transaction) {
+     else {
+         transaction.userEvent = type;
+     }
+-    return view.dispatch(transaction);
++    // vim's own edits are labelled like an input method composition (to group
++    // them in undo history); onChange must tell them apart from a real one
++    cm.$dispatchingChange = true;
++    try {
++        return view.dispatch(transaction);
++    }
++    finally {
++        cm.$dispatchingChange = false;
++    }
+ }
+ function runHistoryCommand(cm, revert) {
+     var _a;
+@@ -610,11 +618,23 @@ class CodeMirror {
+             this.virtualSelection.ranges = this.virtualSelection.ranges.map(range => range.map(update.changes));
+         }
+         var curOp = this.curOp = this.curOp || {};
++        // An input method rewrites the characters it is composing (Korean:
++        // ㄴ → 나 → 난 → 나느 → 는). Mark those changes and pass the text each
++        // one replaced right before the cursor, so that vim records only the
++        // result for `.` and macros.
++        var compose = !this.$dispatchingChange && update.transactions.length > 0 &&
++            update.transactions.every(tr => !tr.docChanged || tr.isUserEvent("input.type.compose"));
++        var startSel = update.startState.selection.main;
+         update.changes.iterChanges((fromA, toA, fromB, toB, text) => {
+             if (curOp.$changeStart == null || curOp.$changeStart > fromB)
+                 curOp.$changeStart = fromB;
+             this.$lastChangeEndOffset = toB;
+             var change = { text: text.toJSON() };
++            if (compose) {
++                change.origin = "*compose";
++                if (toA > fromA && startSel.empty && toA == startSel.head)
++                    change.removed = update.startState.doc.slice(fromA, toA).toJSON();
++            }
+             if (!curOp.lastChange) {
+                 curOp.lastChange = curOp.change = change;
+             }

@@ -28,7 +28,8 @@ import { PatchNotesDialog } from './components/PatchNotesDialog'
 import { announceVersion } from './lib/patchNotes'
 import { KeyHints } from './components/KeyHints'
 import { toggleKeyHints } from './lib/keyHints'
-import { useVimMode } from './lib/vimMode'
+import { useVimMode, vimOn } from './lib/vimMode'
+import { VimKeysDialog } from './components/VimKeysDialog'
 import { DialogHost } from './components/DialogHost'
 import { NoticeHost } from './components/NoticeHost'
 import { askConfirm, askText, dialogOpen } from './lib/dialogs'
@@ -46,7 +47,7 @@ import { recentCommands, recentFiles, recentRanks, recordRecentCommand } from '.
 import { forgetPinned, movePinned, togglePinned, usePins } from './lib/pins'
 import { noteLineJump } from './lib/navHistory'
 import { docMoved } from './lib/md/docAssets'
-import { anchorOf, availableContextCommands, spotAt, type SpotAnchor } from './lib/contextMenu'
+import { anchorOf, availableContextCommands, registerSpotReader, spotAt, type SpotAnchor } from './lib/contextMenu'
 
 type Phase =
   | { kind: 'loading' }
@@ -165,7 +166,8 @@ function allFiles(entries: TreeEntry[], out: string[] = []): string[] {
 
 type Overlay =
   | { kind: 'palette' }
-  | { kind: 'files' }
+  /** query: 검색 칸에 채울 글자 (Vim `:e 이름`, DESIGN §70) */
+  | { kind: 'files'; query?: string }
   | { kind: 'help' }
   /** 새로운 것 — 패치 노트 (DESIGN §67) */
   | { kind: 'notes' }
@@ -179,6 +181,8 @@ type Overlay =
   | { kind: 'context'; title: string; items: PaletteItem[]; anchor: SpotAnchor }
   /** 전체 검색 (DESIGN §47). query: 빠른 열기의 "본문에서 찾기" 에서 넘긴 글자 */
   | { kind: 'search'; query?: string }
+  /** Vim 키 충돌 고르기 (DESIGN §71). opener: 닫으면 포커스를 돌려줄 자리 */
+  | { kind: 'vimKeys'; opener: Element | null }
   | null
 
 /** 빠른 열기 목록의 특별한 줄 — 파일 경로와 겹치지 않게   으로 시작 */
@@ -215,6 +219,12 @@ function Workspace({ layoutId }: { layoutId: string }) {
   const bench = useRef<WorkbenchHandle>(null)
   /** 상단 막대의 Vim 단추 (DESIGN §62 V3) */
   const vim = useVimMode()
+  const vimButton = useRef<HTMLButtonElement>(null)
+  // Vim 단추의 맥락 메뉴 (Alt+Enter · 오른쪽 클릭, DESIGN §71) — 켜고 끄기 · 키 충돌 고르기
+  useEffect(() => {
+    const el = vimButton.current
+    return el ? registerSpotReader(el, () => ({ zone: 'app', title: 'Vim 모드', vim: true, anchor: anchorOf(el) })) : undefined
+  }, [])
   // 업데이트가 적용된 뒤 처음 뜰 때 한 번 — 새 버전을 알리고 패치 노트로 이끈다 (DESIGN §67). 처음 설치 · 같은 버전은 조용히
   useEffect(() => {
     const v = announceVersion()
@@ -782,6 +792,28 @@ function Workspace({ layoutId }: { layoutId: string }) {
       openContext(document.activeElement === document.body ? null : document.activeElement, null)
     }, 0)
   }, [openContext])
+  /** Vim 단추 오른쪽 클릭 = 그 단추의 맥락 메뉴 (막대의 다른 자리는 브라우저 메뉴 그대로) */
+  const onVimContextMenu = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (e.shiftKey) return
+    e.preventDefault()
+    if (Date.now() - lastContextAt.current < 400 || dialogOpen() || overlayRef.current) return
+    openContext(e.currentTarget, { x: e.clientX, y: e.clientY })
+  }
+
+  /** Vim 키 충돌 고르기 (DESIGN §71) — 닫으면 연 자리로. 팔레트에서 열었으면 팔레트를 열기 전 자리 */
+  const openVimKeys = useCallback(() => {
+    const ae = document.activeElement
+    setOverlay({ kind: 'vimKeys', opener: ae && ae !== document.body && !ae.closest('.overlay') ? ae : beforeOverlay.current })
+  }, [])
+  const closeVimKeys = useCallback((opener: Element | null) => {
+    setOverlay(null)
+    // 창이 사라진 뒤에 — 떠 있는 동안은 창이 포커스를 도로 가져간다
+    window.setTimeout(() => {
+      if (overlayRef.current) return
+      if (opener instanceof HTMLElement && opener.isConnected && opener.offsetParent !== null) opener.focus({ preventScroll: true })
+      else runCommand('focusEditor')
+    }, 0)
+  }, [])
 
   // 오른쪽 클릭 = 같은 메뉴. Shift+오른쪽 클릭과 입력 칸(찾기 막대 · 이름 칸 …)은 브라우저 메뉴 그대로 (붙여넣기 · 맞춤법)
   useEffect(() => {
@@ -817,10 +849,12 @@ function Workspace({ layoutId }: { layoutId: string }) {
     { id: 'saveAll', label: '모두 저장', run: () => void store.saveAll(), enabled: () => store.anyDirty() },
     { id: 'palette', label: '명령 팔레트', run: () => { beforeOverlay.current = document.activeElement; setOverlay({ kind: 'palette' }) } },
     { id: 'contextMenu', label: '맥락 메뉴 — 지금 자리(셀 · 트리 항목 · 커서 · 탭)에서 쓸 수 있는 명령', run: contextMenuHere },
-    { id: 'fileSearch', label: '파일 검색', run: () => setOverlay({ kind: 'files' }) },
+    { id: 'fileSearch', label: '파일 검색', run: (arg) => setOverlay({ kind: 'files', query: typeof arg === 'string' ? arg : undefined }) },
     { id: 'searchContent', label: '전체 검색 — 파일 내용에서 찾기', run: (arg) => setOverlay({ kind: 'search', query: typeof arg === 'string' ? arg : undefined }) },
     { id: 'help', label: '단축키 도움말', run: () => setOverlay({ kind: 'help' }) },
     { id: 'patchNotes', label: '새로운 것 — 패치 노트 (이번 버전에서 바뀐 것)', run: () => setOverlay({ kind: 'notes' }) },
+    // Vim 키 충돌 고르기 (DESIGN §71) — Vim 이 켜져 있을 때. 키 없음(드문 동작). 상단 Vim 단추 · 편집기의 맥락 메뉴에도
+    { id: 'vimKeyConflicts', label: 'Vim: 키 충돌 고르기 (Ctrl+P · Ctrl+B · Ctrl+V … 를 앱과 Vim 중 어느 쪽이 받을지)', run: openVimKeys, enabled: vimOn },
     { id: 'toggleKeyHints', label: '단축키 안내 창 켜기 / 끄기', run: toggleKeyHints },
     { id: 'toggleTheme', label: '다크 / 라이트 전환', run: toggleTheme },
     { id: 'newFile', label: '새 파일…', run: () => newFile(lastDir.current) },
@@ -830,7 +864,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
     { id: 'exportDtoAs', label: 'C# DTO 내보내기 — 경로 · 클래스 이름 바꾸기…', run: () => void exportDto(true), enabled: tableActive },
     { id: 'refreshTree', label: '파일 트리 새로고침', run: () => void refreshTree() },
     { id: 'dismissNotices', label: '알림 모두 닫기', run: dismissAllNotices, enabled: () => noticeList().length > 0 },
-  ]), [newFile, saveAsTemplate, newFolder, exportDto, refreshTree, switchFolder, applyUpdate, app, editRoot, copyPathOf, contextMenuHere, layoutId])
+  ]), [newFile, saveAsTemplate, newFolder, exportDto, refreshTree, switchFolder, applyUpdate, app, editRoot, copyPathOf, contextMenuHere, openVimKeys, layoutId])
 
   const closeOverlay = useCallback(() => { setOverlay(null); runCommand('focusEditor') }, [])
 
@@ -1043,7 +1077,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
         <button data-command="saveAll" onClick={() => void store.saveAll()} disabled={dirtyCount === 0} title={tip('모두 저장', 'saveAll')}>
           모두 저장{dirtyCount ? ` (${dirtyCount})` : ''}
         </button>
-        <button data-command="toggleVim" className={'vim-toggle' + (vim ? ' is-on' : '')} aria-pressed={vim} onClick={() => runCommand('toggleVim')} title={tip(`Vim 모드 ${vim ? '끄기' : '켜기'} — 모든 텍스트 편집기 (그리드 · 표 칸 제외). Alt+Enter 메뉴에도 있다`, 'toggleVim')}>Vim</button>
+        <button ref={vimButton} data-command="toggleVim" className={'vim-toggle' + (vim ? ' is-on' : '')} aria-pressed={vim} onClick={() => runCommand('toggleVim')} onContextMenu={onVimContextMenu} title={tip(`Vim 모드 ${vim ? '끄기' : '켜기'} — 모든 텍스트 편집기 (그리드 · 표 칸 제외). Alt+Enter 메뉴에도 있다. 이 단추의 오른쪽 클릭 · Alt+Enter: 키 충돌 고르기`, 'toggleVim')}>Vim</button>
         <button data-command="toggleTheme" onClick={toggleTheme} title={tip('다크 / 라이트', 'toggleTheme')}>{theme === 'dark' ? '☀' : '☾'}</button>
         <button data-command="help" onClick={() => setOverlay({ kind: 'help' })} title={tip('단축키', 'help')}>?</button>
       </header>
@@ -1070,7 +1104,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
         <Palette title="명령 팔레트" placeholder="명령 이름…" items={paletteItems} onClose={closeOverlay} onPick={pickCommand} />
       )}
       {overlay?.kind === 'files' && (
-        <Palette title="파일 검색" placeholder="파일 이름…  ·  이름:12 그 줄로  ·  #제목  ·  Ctrl+Enter 오른쪽 창에" items={paletteItems} onClose={closeOverlay} onPick={pickQuickOpen} source={quickSource} footer={quickFooter} />
+        <Palette title="파일 검색" placeholder="파일 이름…  ·  이름:12 그 줄로  ·  #제목  ·  Ctrl+Enter 오른쪽 창에" items={paletteItems} onClose={closeOverlay} onPick={pickQuickOpen} source={quickSource} footer={quickFooter} initialQuery={overlay.query} />
       )}
       {overlay?.kind === 'search' && (
         <SearchDialog files={searchFiles} folder={searchFolder} initialQuery={overlay.query} onClose={closeOverlay} onOpen={openSearchHit} />
@@ -1080,6 +1114,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
       )}
       {overlay?.kind === 'help' && <HelpDialog onClose={closeOverlay} />}
       {overlay?.kind === 'notes' && <PatchNotesDialog onClose={closeOverlay} />}
+      {overlay?.kind === 'vimKeys' && <VimKeysDialog onClose={() => closeVimKeys(overlay.opener)} />}
       {overlay?.kind === 'import' && <ImportDialog initial={overlay.handle} pick={overlay.pick} onClose={closeOverlay} onImported={(m) => void onImported(m)} />}
       {dropOver && <div className="drop-hint">{dropOver === 'tree' ? '놓으면 가져오기 창이 열립니다 — 원래 자리에서 @별칭 으로 엽니다' : '파일 트리에 놓으면 가져옵니다'}</div>}
       {overlay?.kind === 'rootInfo' && (

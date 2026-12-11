@@ -64,6 +64,17 @@ export function onTreeCursor(l: TreeCursorListener): () => void {
   return () => { treeCursorListeners.delete(l) }
 }
 
+/** 트리 커서를 지금 문서로 옮기고 보이게 (`Ctrl+Shift+E`, DESIGN §73 F6). 트리가 모르는 문서면 커서를 그대로 둔다 */
+const treeRevealListeners = new Set<() => void>()
+export function requestTreeReveal() {
+  for (const l of treeRevealListeners) l()
+}
+
+export function onTreeRevealRequest(l: () => void): () => void {
+  treeRevealListeners.add(l)
+  return () => { treeRevealListeners.delete(l) }
+}
+
 // ---- 훑어보기 창 (DESIGN §25 Phase D). 창의 열림은 트리 안의 state 라 팔레트 명령은 이 길로 보낸다
 /** item: 트리 커서의 항목 (Phase D) · folder: 트리에서 고른 폴더의 격자, 포커스는 첫 카드 (Phase E) */
 export type QuickLookMode = 'item' | 'folder'
@@ -129,8 +140,18 @@ export interface LineTarget {
   line: number
   col?: number
   len?: number
+  /** `#제목` (링크 따라가기, DESIGN §72) — 주면 line 대신 그 제목으로. 편집기가 못 찾으면 알린다 */
+  anchor?: string
+  /** 제목으로 간 것을 뒤로 · 앞으로(§50)에 적는다 — 같은 문서 안 이동 */
+  record?: boolean
+  /** 같은 문서가 두 창에 있을 때: 이 편집기만 / 이 편집기는 빼고 */
+  only?: object
+  except?: object
+  /** 이 탭(flexlayout 탭 id)의 편집기만 — 오른쪽 창에 연 링크(DESIGN §74). 같은 문서가 다른 탭(뒤쪽 탭 포함)에 떠 있어도 그쪽은 움직이지 않는다 */
+  tab?: string
 }
-type LineListener = (t: LineTarget) => void
+/** false: 내 것이 아니다 (only · except) — 아무도 받지 않았으면 새로 켜지는 편집기에 남겨 둔다 */
+type LineListener = (t: LineTarget) => boolean | void
 const pendingLine = new Map<string, LineTarget>()
 const lineListeners = new Map<string, Set<LineListener>>()
 
@@ -142,9 +163,9 @@ export function openAtLine(path: string, target: LineTarget) {
 
 /** 그 문서의 편집기(들)에 그 줄을 고르게 한다 — 열기는 하지 않는다 (오른쪽 창에 열 때) */
 export function requestLine(path: string, target: LineTarget) {
-  const ls = lineListeners.get(path)
-  if (ls && ls.size) for (const l of ls) l(target)
-  else pendingLine.set(path, target)
+  let taken = false
+  for (const l of lineListeners.get(path) ?? []) if (l(target) !== false) taken = true
+  if (!taken) pendingLine.set(path, target)
 }
 
 /** 편집기가 켜질 때 — 미리 요청된 줄이 있으면 받고, 이후 요청을 구독한다 */
@@ -152,7 +173,8 @@ export function onLineRequest(path: string, l: LineListener): () => void {
   let set = lineListeners.get(path)
   if (!set) lineListeners.set(path, (set = new Set()))
   set.add(l)
+  // 내 것이 아니면(only · except · tab) 남겨 둔다 — 그 편집기가 뒤에 켜질 수 있다
   const pending = pendingLine.get(path)
-  if (pending) { pendingLine.delete(path); l(pending) }
+  if (pending && l(pending) !== false) pendingLine.delete(path)
   return () => { set!.delete(l) }
 }

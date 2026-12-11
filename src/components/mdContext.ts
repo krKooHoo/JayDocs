@@ -1,56 +1,38 @@
 import { EditorView } from '@codemirror/view'
 import { syntaxTree } from '@codemirror/language'
 import type { SyntaxNode } from '@lezer/common'
-import { isDocName } from '../lib/filetypes.mjs'
 import { parseTsvViewSpec, resolveViewPath } from '../lib/md/tsvView'
+import { linkAt, linkFromElement, linkText, type LinkTarget } from '../lib/md/links'
+import { mdViewPathOf, setMdViewPath } from '../lib/viewPaths'
 import type { MarkdownSpot, SpotAnchor } from '../lib/contextMenu'
-import { resolveLink } from './PreviewPane'
 import { lastMdView } from './tableCommands'
 import { canImportCursorImage } from '../lib/md/imageState'
 
 /**
- * 마크다운 창의 맥락 메뉴 자리 (DESIGN §40) — 커서 · 포커스가 표 · 문서 링크 · tsv-view · Mermaid 위인가.
+ * 마크다운 창의 맥락 메뉴 자리 (DESIGN §40) — 커서 · 포커스가 표 · 링크 · tsv-view · Mermaid 위인가.
  * 메뉴와 팔레트 명령("커서의 링크 열기" 등)이 같은 판단을 쓴다: 미리보기의 링크 · tsv-view 에 포커스가 있으면 그것,
- * 아니면 마지막으로 쓴 마크다운 편집기의 커서.
+ * 아니면 마지막으로 쓴 마크다운 편집기의 커서. 링크의 종류(문서 · `#제목` · 웹 주소)는 `lib/md/links.ts` (DESIGN §72).
  */
 
-/** 편집기 → 그 문서의 앱 경로 (링크 · tsv-view 의 상대 경로 기준). MarkdownPane 이 편집기를 만들 때 넣는다 */
-const viewPaths = new WeakMap<EditorView, string>()
-export function setMdViewPath(view: EditorView, path: string) {
-  viewPaths.set(view, path)
-}
-export function mdViewPathOf(view: EditorView): string | undefined {
-  return viewPaths.get(view)
-}
-
-/** 링크 주소 → 앱 안 문서 경로. 바깥 주소 · 문서 안 `#제목` · 문서가 아닌 파일은 null */
-export function docLinkTarget(rawHref: string, mdPath: string): string | null {
-  const href = rawHref.trim().replace(/^<(.*)>$/, '$1')
-  if (!href || href.startsWith('#') || href.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(href)) return null
-  const target = resolveLink(href.split('#')[0], mdPath)
-  return isDocName(target) ? target : null
-}
+export { mdViewPathOf, setMdViewPath }
 
 export interface CursorContext {
   table: boolean
-  link: string | null
+  link: LinkTarget | null
   tsvView: string | null
   mermaid: boolean
 }
 
-/** 편집기 커서 자리의 구문 — GFM 표 · 링크 · ```tsv-view · ```mermaid 펜스 */
+/** 편집기 커서 자리의 구문 — GFM 표 · 링크(맨 주소 포함) · ```tsv-view · ```mermaid 펜스 */
 export function cursorContext(view: EditorView, mdPath: string): CursorContext {
   const { state } = view
   const pos = state.selection.main.head
   const tree = syntaxTree(state)
-  const out: CursorContext = { table: false, link: null, tsvView: null, mermaid: false }
+  const out: CursorContext = { table: false, link: linkAt(state, mdPath), tsvView: null, mermaid: false }
   for (const side of [1, -1] as const) {
     for (let n: SyntaxNode | null = tree.resolveInner(pos, side); n; n = n.parent) {
       if (n.name === 'Table') out.table = true
-      else if (n.name === 'Link' && out.link === null) {
-        const url = n.getChild('URL')
-        if (url) out.link = docLinkTarget(state.sliceDoc(url.from, url.to), mdPath)
-      } else if (n.name === 'FencedCode') {
+      else if (n.name === 'FencedCode') {
         const info = n.getChild('CodeInfo')
         const lang = info ? state.sliceDoc(info.from, info.to).trim() : ''
         if (lang === 'mermaid') out.mermaid = true
@@ -69,24 +51,39 @@ export function cursorContext(view: EditorView, mdPath: string): CursorContext {
 function elementContext(el: Element | null): CursorContext {
   const out: CursorContext = { table: false, link: null, tsvView: null, mermaid: false }
   if (!el) return out
-  out.link = el.closest('[data-doc-link]')?.getAttribute('data-doc-link') ?? null
+  out.link = linkFromElement(el)
   out.tsvView = el.closest('[data-tsv-file]')?.getAttribute('data-tsv-file') ?? null
   out.mermaid = !!el.closest('.mermaid-box, .cm-hybrid-block.is-mermaid')
   out.table = !!el.closest('.cm-hybrid-block.is-table')
   return out
 }
 
-/** 포커스가 든 편집기, 없으면 마지막 마크다운 편집기의 커서 자리 (편집기가 없어졌으면 null) */
-function lastCursorContext(): CursorContext | null {
+/** 포커스가 든 편집기, 없으면 마지막 마크다운 편집기 (편집기가 없어졌으면 null) */
+function lastCursorView(): EditorView | null {
   const ed = document.activeElement?.closest<HTMLElement>('.cm-editor')
   const view = (ed ? EditorView.findFromDOM(ed) : null) ?? lastMdView()
-  const path = view ? viewPaths.get(view) : undefined
-  return view && path && view.dom.isConnected ? cursorContext(view, path) : null
+  return view && view.dom.isConnected && mdViewPathOf(view) ? view : null
 }
 
-/** 팔레트 "커서의 링크 열기" · 맥락 메뉴가 열 문서 링크 */
-export function currentLink(): string | null {
-  return elementContext(document.activeElement).link ?? lastCursorContext()?.link ?? null
+function lastCursorContext(): CursorContext | null {
+  const view = lastCursorView()
+  return view ? cursorContext(view, mdViewPathOf(view)!) : null
+}
+
+/** 렌더한 링크(미리보기 · 하이브리드 표)가 든 편집기 — 따라갈 때 그 창만 움직인다 */
+function viewAround(el: Element): EditorView | null {
+  const ed = el.closest<HTMLElement>('.cm-editor') ?? el.closest('.pane')?.querySelector<HTMLElement>('.cm-editor')
+  return ed ? EditorView.findFromDOM(ed) : null
+}
+
+/** 팔레트 "커서의 링크 열기" · 맥락 메뉴 · Vim `gf` 가 따라갈 링크와, 그 링크가 든 편집기 */
+export function currentLink(): { link: LinkTarget; view: EditorView | null } | null {
+  const el = document.activeElement
+  const focused = elementContext(el).link
+  if (focused && el) return { link: focused, view: viewAround(el) }
+  const view = lastCursorView()
+  const link = view ? cursorContext(view, mdViewPathOf(view)!).link : null
+  return link ? { link, view } : null
 }
 
 /** 팔레트 "tsv-view 표를 그리드로 열기" 가 열 표 */
@@ -120,7 +117,7 @@ export function readMarkdownSpot(view: EditorView | null, target: Element, point
     const c = view.coordsAtPos(view.state.selection.main.head)
     if (c) anchor = { x: c.left, y: c.bottom + 2 }
   }
-  const where = [ctx.table && '표', ctx.link && `링크 → ${ctx.link}`, ctx.tsvView && `tsv-view → ${ctx.tsvView}`, ctx.mermaid && '다이어그램'].filter(Boolean).join(' · ')
+  const where = [ctx.table && '표', ctx.link && `링크 → ${linkText(ctx.link)}`, ctx.tsvView && `tsv-view → ${ctx.tsvView}`, ctx.mermaid && '다이어그램'].filter(Boolean).join(' · ')
   return {
     zone: 'md',
     title: (info.path.split('/').pop() ?? info.path) + (where ? ` · ${where}` : ''),
@@ -130,6 +127,8 @@ export function readMarkdownSpot(view: EditorView | null, target: Element, point
     readOnly: info.readOnly,
     mode: info.mode,
     ...ctx,
+    link: ctx.link ? linkText(ctx.link) : null,
+    linkKind: ctx.link?.kind,
     image: info.markdown && canImportCursorImage(),
   }
 }

@@ -8,7 +8,8 @@
  * palette 는 그 창이 직접 받는 키의 팔레트 명령 id — 팔레트 · 단추 툴팁에 키를 보이기만 하고 전역 키로는 쓰지 않는다 (lib/paneCommands.ts).
  *
  * hint 는 단축키 안내 창(`Shift+F1`, lib/keyHints.ts · DESIGN §46)에 올릴 때만 — at: 보일 자리(HintPlace), label: 짧은 이름,
- * keys: 안내 창에 보일 키 (없으면 keys 에서 끝의 "(…)" 를 뺀 것), when: 자리의 조건 (markdown · hybrid · mermaid · writable).
+ * keys: 안내 창에 보일 키 (없으면 keys 에서 끝의 "(…)" 를 뺀 것), when: 자리의 조건 (markdown · hybrid · mermaid · writable · vim —
+ * 여럿이면 공백으로 띄어 모두 맞아야. vim 은 Vim 모드가 켜져 있을 때, 그 줄은 자리의 맨 앞에 온다).
  *
  * @typedef {{ at: string | string[]; label: string; keys?: string; when?: string }} Hint
  * @typedef {{ keys: string; label: string; command?: string; palette?: string; note?: string; hint?: Hint }} Shortcut
@@ -36,7 +37,8 @@ export const SHORTCUTS = [
       { hint: { at: 'app', label: '가져오기 (폴더 · 파일)' }, keys: 'Ctrl+Shift+O', label: '가져오기 창 — 창 안의 "폴더 고르기…" · "파일 고르기…" 로 다른 폴더나 파일 하나를 원래 자리에서 @별칭 으로 연다 (파일 하나면 그 파일을 고치는 것만 된다. 해제·읽기 전용은 트리 오른쪽 클릭 또는 팔레트). 파일 탐색기에서 폴더 · 파일을 파일 트리에 끌어다 놓아도 된다', command: 'importFolder' },
       { keys: 'Ctrl+Alt+D', label: '다크 / 라이트 전환', command: 'toggleTheme' },
       { keys: 'Esc', label: '팔레트 · 도움말 · 대화상자 · 메뉴 · 드롭다운 닫기, 셀 편집 취소' },
-      { keys: '상단 "Vim" 단추 · Alt+Enter · 팔레트 "Vim 모드 켜기 / 끄기"', label: 'Vim 모드 — 모든 텍스트 편집기(.md 소스 · 하이브리드 · 분할, .txt, .json)에 Vim 키. 처음엔 꺼짐, 이 브라우저에 기억한다. 켜면 상태 줄에 VIM: NORMAL / INSERT / VISUAL. Ctrl+S · :w 저장, Ctrl+F · Ctrl+H 찾기 · 바꾸기, Ctrl+Shift+P 팔레트는 그대로이고, Normal 모드의 다른 Ctrl 키(Ctrl+D · Ctrl+U · Ctrl+R · Ctrl+V …)는 Vim 의 뜻. 그리드 · 하이브리드 표 칸 · 대화상자 칸은 아니다' },
+      { keys: '상단 "Vim" 단추 · Alt+Enter · 팔레트 "Vim 모드 켜기 / 끄기"', label: 'Vim 모드 — 모든 텍스트 편집기(.md 소스 · 하이브리드 · 분할, .txt, .json)에 Vim 키. 처음엔 꺼짐, 이 브라우저에 기억한다. 켜면 상태 줄에 VIM: NORMAL / INSERT / VISUAL. Ctrl+S · :w 저장, Ctrl+H 바꾸기, Ctrl+Shift+P 팔레트는 늘 앱이다. 앱과 Vim 이 둘 다 쓰는 여덟 키(Ctrl+P · F · B · D · V · A · X · Y)는 키마다 어느 쪽이 받을지 고를 수 있다(아래 "Vim: 키 충돌 고르기") — 처음엔 Ctrl+P 파일 검색 · Ctrl+F 찾기가 앱이고 나머지(Ctrl+D · Ctrl+V …)는 Normal 모드에서 Vim 의 뜻. Ctrl+U · Ctrl+R 같은 다른 Ctrl 키는 Vim. 그리드 · 하이브리드 표 칸 · 대화상자 칸은 아니다' },
+      { keys: '(키 없음) 팔레트 "Vim: 키 충돌 고르기" · Vim 단추의 오른쪽 클릭 · Alt+Enter', label: 'Vim 키 충돌 고르기 — Ctrl+P(파일 검색 / 한 줄 위) · Ctrl+F(찾기 / 한 쪽 아래) · Ctrl+B(트리 접기 / 한 쪽 위) · Ctrl+D(같은 단어 더 / 반 쪽 아래) · Ctrl+V(붙여넣기 / 블록 선택) · Ctrl+A(모두 선택 / 숫자 +1) · Ctrl+X(잘라내기 / 숫자 −1) · Ctrl+Y(다시 실행 / 한 줄 스크롤)를 키마다 앱 또는 Vim 으로. 창에서 ↑ / ↓ 줄, ← 앱 · → Vim · Space 바꾸기, Esc 닫기. 바로 적용되고 이 브라우저에 기억한다. Insert 모드에서 Vim 이 받는 것은 Ctrl+D(내어쓰기) 하나라 나머지는 Insert 에서 늘 앱. Vim 이 켜져 있을 때만 — 편집기의 Alt+Enter 메뉴에도 있다' },
     ],
   },
   {
@@ -71,7 +73,7 @@ export const SHORTCUTS = [
       { keys: 'Alt+.', label: '앞으로 — 뒤로 오기 전의 문서 · 자리로. 뒤로 간 뒤 새로 뛰면 앞쪽은 지워진다', command: 'navForward' },
       { hint: { at: 'tab', label: '탭 닫기' }, keys: 'Alt+W', label: '탭 닫기', command: 'closeTab' },
       { hint: { at: 'app', label: '파일 트리 접기 / 펴기' }, keys: 'Ctrl+B', label: '파일 트리 접기 / 펴기', command: 'toggleTree' },
-      { hint: { at: 'app', label: '파일 트리로' }, keys: 'Ctrl+Shift+E', label: '파일 트리로 포커스', command: 'focusTree' },
+      { hint: { at: 'app', label: '파일 트리로' }, keys: 'Ctrl+Shift+E', label: '파일 트리로 포커스 — 트리 커서를 지금 문서로 옮기고 보이게 (F6 · 창 옮기기는 커서를 그대로 둔다)', command: 'focusTree' },
       { hint: { at: ['tree', 'tab'], label: '문서 창으로' }, keys: 'Ctrl+Shift+M', label: '문서 창(편집기 · 그리드 · 미리보기 전용 모드면 미리보기)으로 포커스 — 열린 문서가 없으면 파일 트리로', command: 'focusEditor' },
       { keys: 'Ctrl+Shift+.', label: '경로 막대로 포커스 — 문서 창 막대의 `루트 › 폴더 › 파일 › 제목` 줄. 마지막 단계(마크다운은 커서가 든 절의 제목, 표는 활성 셀의 열, _Field 는 블록)에서 시작한다. 단계를 마우스로 눌러도 목록이 뜬다', command: 'focusPathBar' },
       { hint: { at: 'pathBar', keys: '← / →', label: '단계 옮기기' }, keys: '← / → · Home / End (경로 막대)', label: '단계 옮기기' },
@@ -151,6 +153,34 @@ export const SHORTCUTS = [
       { keys: 'Tab / Shift+Tab', label: '들여쓰기 / 내어쓰기' },
       { keys: 'Ctrl+V (그림)', palette: 'editorPasteImage', label: '그림 붙여넣기 — 클립보드에 그림만 있으면(캡처 도구 등) 문서와 같은 폴더의 assets/ 에 "문서 이름-날짜-시각.png" 로 저장하고 커서에 ![](assets/…) 를 넣는다. 여러 장이면 줄마다. 글이 함께 있으면(Excel · Word) 글을 붙인다. 그림 URL(.png .jpg .gif .webp .svg 로 끝나는 http 주소) 하나를 붙이면 ![](주소). 읽기 전용 · 파일 하나만 가져온 곳에서는 저장하지 않는다' },
       { keys: 'Alt+Enter (그림 링크 줄)', label: '그림을 찾지 못하면 맥락 메뉴의 "이 그림을 예전 경로에서 가져오기" — 이 문서의 예전 경로(앱에서 한 이름 바꾸기 · 옮기기)와 연 폴더의 assets/ 에서 같은 이름을 찾아 링크 자리로 옮긴다. 문서를 F2 로 다른 폴더로 옮기면 상대 경로 그림은 저절로 함께 옮겨진다' },
+      { keys: 'Alt+Enter (링크) · 팔레트 "커서의 링크 열기"', label: '커서의 링크 따라가기 — 문서 링크는 열고, #제목 은 이 문서의 그 제목으로, 문서.md#제목 은 열고 그 제목으로, http(s):// 주소는 새 브라우저 탭. 제목 앵커는 GitHub 식(소문자, 공백은 -, 한글 그대로). 따라간 것은 Alt+, 로 되돌아온다. 미리보기의 링크를 눌러도 같다' },
+      { keys: '(키 없음) 팔레트 "줄 번호 보이기 바꾸기"', label: '줄 번호 — 끔 → 번호 → 번호 + 커서 줄과의 거리(커서 줄이 0, Vim 의 5j 처럼 센다). 모든 텍스트 편집기(.md · .txt · .json), 처음엔 끔, 이 브라우저에 기억한다. Vim 에서는 :set nu · :set rnu 도 같다' },
+    ],
+  },
+  {
+    scope: 'Vim (켰을 때)',
+    intro: 'Vim 모드를 켰을 때만 — 앱이 더하거나 바꾼 키만 적는다. 모션 · 오퍼레이터 · 레지스터 · : 명령은 Vim 그대로. Ctrl+W 창 키는 설치한 앱 창에서만 된다(브라우저 탭에서는 브라우저가 Ctrl+W 로 탭을 닫는다) — 같은 일은 어디서나 : 명령 · gt · 팔레트로. Ctrl+W 다음 글자는 Ctrl 을 누른 채 쳐도 같다(Ctrl+W Ctrl+W · Ctrl+W Ctrl+H …, c 만 빼고). 앱의 전역 단축키(Alt+1 · F6 · Ctrl+Shift+P …)는 Vim 이 글자를 기다리는 중(m · f · r · " 다음)에도 앱이 받는다.',
+    items: [
+      { hint: { at: 'md', when: 'vim', keys: ':vs / :sp', label: '오른쪽 · 아래에 분할' }, keys: ':vs · :vsplit', label: '이 문서를 오른쪽 창에도 연다 (Ctrl+\\ 와 같다)' },
+      { keys: ':sp · :split', label: '이 문서를 아래 창에도 연다 (팔레트 "아래에 분할" 과 같다)' },
+      { keys: ':q · :quit', label: '탭 닫기 — 저장 안 한 변경이 있으면 묻는다 (Alt+W 와 같다). :q! 도 같다(묻지 않고 버리지는 않는다)' },
+      { keys: ':wq · :x', label: '저장하고 탭 닫기 — 저장하지 못하면(충돌 · 읽기 전용) 닫지 않는다' },
+      { keys: ':e · :e 이름', label: '파일 검색 (Ctrl+P). 이름을 주면 검색 칸을 그 글자로 채워 연다' },
+      { hint: { at: 'md', when: 'vim', keys: 'gt / gT', label: '다음 · 이전 탭' }, keys: 'gt / gT / {n}gt', label: '다음 · 이전 · n번째 탭 (Alt+] · Alt+[ · Alt+n 과 같다 — 지금 탭 묶음 안에서)' },
+      { hint: { at: 'md', when: 'vim markdown', keys: 'za', label: '절 접기 · 펴기' }, keys: 'zc / zo / za', label: '제목 절 접기 (거듭 누르면 바깥 절, Ctrl+Alt+[ 와 같다) · 펴기 (Ctrl+Alt+] 와 같다) · 접혀 있으면 펴고 아니면 접기. .md 편집기만' },
+      { keys: 'zM / zR', label: '모든 절 접기 · 모두 펴기 (팔레트와 같다). .md 편집기만' },
+      { keys: 'Ctrl+W h / j / k / l (설치한 앱 창)', label: '왼쪽 · 아래 · 위 · 오른쪽 창으로 — 왼쪽 끝에서 h 는 파일 트리. 팔레트 "포커스: 왼쪽 창 / 오른쪽 창 / 위 창 / 아래 창" 은 어디서나 된다' },
+      { keys: 'Ctrl+W v / s (설치한 앱 창)', label: '오른쪽 · 아래에 분할 (:vs · :sp 와 같다)' },
+      { keys: 'Ctrl+W w / W / p (설치한 앱 창)', label: '다음 · 이전 창 (F6 · Shift+F6) · 직전 창 (Ctrl+Alt+O)' },
+      { keys: 'Ctrl+W c / q (설치한 앱 창)', label: '탭 닫기 (:q 와 같다)' },
+      { keys: 'gf / gd / Ctrl+] (Normal)', label: '커서의 링크 따라가기 (문서 · #제목 · 웹 주소). 링크가 아니면 아무 일도 하지 않는다' },
+      { keys: 'Ctrl+O / Ctrl+I · Tab (Normal)', label: '점프 목록의 앞 · 뒤 자리 (Normal 의 Tab 은 Ctrl+I 와 같다 — 들여쓰기는 Insert · Visual 에서). 문서 안의 점프(gg · G · / · 마크)는 Vim 그대로이고, 목록의 처음 · 끝에서는 앱의 뒤로 · 앞으로(Alt+, / Alt+.)로 — gf 로 연 문서에서 Ctrl+O 면 링크가 있던 문서로 돌아온다' },
+      { keys: ':set nu / :set nonu', label: '줄 번호 켜기 / 끄기 — 팔레트 "줄 번호 보이기 바꾸기" 와 같은 설정' },
+      { keys: ':set rnu / :set nornu', label: '커서 줄과의 거리 켜기 / 끄기 — 번호 옆에 커서 줄이 0 인 거리를 적는다 (5j · 3k 로 뛸 때). 끄면 번호만 남는다' },
+      { keys: 'ma · mA (a–z · A–Z)', label: '마크를 찍으면 줄 번호 왼쪽 칸에 글자가 보인다(한 줄에 둘이면 ab). 줄 번호를 꺼도 보인다. 마크로 가기 \'a, 지우기 :delm a — 편집기를 닫으면 사라진다' },
+      { keys: '한글 상태의 Normal · Visual 키', label: '자판 위치로 읽는다 — ㅓ 는 j, Shift+ㅎ 는 G, ㅇㅇ 는 dd. 한 / 영을 바꾸지 않아도 된다. Insert 는 입력기 그대로. . 반복 · 매크로도 한글은 조합된 글자만 되풀이한다' },
+      { keys: ':ㅈ · :ㅂ · :ㅈㅂ …', label: '명령 이름을 한글 자판으로 쳐도 된다 (:w · :q · :wq). 이름 자리만 바꾸고 인자 · 검색 글은 그대로' },
+      { keys: 'Esc (한글 조합 중)', label: '한 번에 Normal 로 — 조합하던 글자는 남는다' },
     ],
   },
   {

@@ -1,0 +1,20 @@
+/* Vim 키 충돌 고르기 (components/VimKeysDialog.tsx, DESIGN §71). 겉틀은 앱 대화상자(.palette.dialog · .dialog-*)를 그대로 쓴다 */
+.palette.dialog.vimkeys { width: min(640px, 94vw); }
+.vimkeys-table {
+  margin: 8px 10px 0; border-collapse: collapse; font-size: 13px; outline: none;
+  border: 1px solid var(--border); border-radius: 6px;
+}
+.vimkeys-table:focus { border-color: var(--accent); }
+.vimkeys-table th { text-align: left; font-weight: 500; font-size: 11.5px; color: var(--muted); padding: 5px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.vimkeys-table td { padding: 4px 8px; border-bottom: 1px solid var(--border); color: var(--muted); }
+.vimkeys-table tbody tr:last-child td { border-bottom: 0; }
+.vimkeys-table td.is-on { color: var(--fg); }
+.vimkeys-table tr.is-hl td { background: var(--accent-soft); }
+.vimkeys-table td.vimkeys-key { font-family: var(--mono); white-space: nowrap; color: var(--fg); }
+.vimkeys-table td:last-child { white-space: nowrap; }
+.vimkeys-side { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; vertical-align: middle; }
+.vimkeys-side button { border: 0; border-radius: 0; padding: 1px 10px; background: transparent; color: var(--muted); }
+.vimkeys-side button + button { border-left: 1px solid var(--border); }
+.vimkeys-side button[aria-pressed='true'] { background: var(--accent); color: var(--badge-fg); }
+.vimkeys-def { margin-left: 6px; font-size: 11px; color: var(--muted); }
+.vimkeys-def.is-same { visibility: hidden; }

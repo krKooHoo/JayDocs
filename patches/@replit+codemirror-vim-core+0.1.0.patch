@@ -1,0 +1,55 @@
+diff --git a/node_modules/@replit/codemirror-vim-core/vim.js b/node_modules/@replit/codemirror-vim-core/vim.js
+index 3cafa6b..9290b2e 100644
+--- a/node_modules/@replit/codemirror-vim-core/vim.js
++++ b/node_modules/@replit/codemirror-vim-core/vim.js
+@@ -6847,6 +6847,7 @@ export function initVim(CM) {
+           // @ts-ignore
+           lastChange.ignoreCount--;
+         } else if (changeObj.origin == '+input' || changeObj.origin == 'paste'
++            || changeObj.origin == '*compose'
+             || changeObj.origin === undefined /* only in testing */) {
+           var selectionCount = cm.listSelections().length;
+           if (selectionCount > 1)
+@@ -6856,6 +6857,12 @@ export function initVim(CM) {
+             lastChange.changes = [];
+             lastChange.maybeReset = false;
+           }
++          if (changeObj.origin == '*compose' && changeObj.removed) {
++            // An input method rewrites the characters it is composing
++            // (Korean: ㄴ → 나 → 난 → 나느 → 는). Record the rewritten
++            // characters as deleted, so that repeating gives the result only.
++            recordRemovedBeforeCursor(lastChange, changeObj.removed.join('\n'));
++          }
+           if (text) {
+             if (cm.state.overwrite && !/\n/.test(text)) {
+               lastChange.changes.push([text]);
+@@ -6881,6 +6888,29 @@ export function initVim(CM) {
+     }
+   }
+ 
++  /**
++   * Records that `removed`, the text right before the cursor, was deleted.
++   * Drops it from the end of the recorded text when it is there (an input
++   * method rewriting what it just inserted) and records Backspace for the rest.
++   * @arg {InsertModeChanges} lastChange
++   * @arg {string} removed
++   */
++  function recordRemovedBeforeCursor(lastChange, removed) {
++    var changes = lastChange.changes;
++    while (removed) {
++      var last = changes[changes.length - 1];
++      if (typeof last != 'string' || !last) break;
++      var n = Math.min(last.length, removed.length);
++      if (last.slice(-n) != removed.slice(-n)) break;
++      if (n == last.length) changes.pop();
++      else changes[changes.length - 1] = last.slice(0, -n);
++      removed = removed.slice(0, -n);
++    }
++    for (var i = Array.from(removed).length; i > 0; i--) {
++      changes.push(new InsertModeKey('Backspace', /**@type {KeyboardEvent}*/({key: 'Backspace'})));
++    }
++  }
++
+   /**
+    * Listens for any kind of cursor activity on CodeMirror.
+    * @arg {CodeMirrorV} cm

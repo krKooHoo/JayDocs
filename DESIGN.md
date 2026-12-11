@@ -1975,6 +1975,241 @@ Jay 요청(2026-12-10): "업데이트의 내용을 확인할 수 있는 페이�
 
 - 실제 배포에서 "새 버전 적용" → 다시 뜬 뒤 알림과 "이번 버전 날짜" 머리(빌드 날짜가 있는 버전은 배포본뿐이다). 시작 화면의 **새로운 것** 단추(내장 브라우저는 폴더 선택 API 가 없어 시작 화면 대신 안내만 뜬다). 노트가 긴 뒤의 열림 속도.
 
+## 68. Vim 한글 입력 · 반복 (2026-12-11)
+
+Vim 사용자 피드백(2026-12-11, 계획서 F1 · F4 · P2 — Jay 승인). 한글로 쓰는 사람이 Vim 을 켜면 ① 한글 상태의 Normal 에서 키가 먹지 않고 ② `.` 반복 · 매크로가 `나는` 을 `ㄴ나난나느는` 으로 되풀이했다. 웹 페이지는 OS 입력기의 한/영을 읽지도 바꾸지도 못한다(Chromium 은 CSS `ime-mode` 를 지원하지 않는다) — 그래서 자동 전환 대신 **한글 상태로도 Vim 이 되게** 한다. 원칙 확인: 1 맞음(키 없이 손에서 끝난다), 2 맞음(Vim 을 켰을 때만 도는 처리기. 앱 번들 +3 KB — R6), 6 주의(Mac 의 한글 입력기 이벤트는 다를 수 있다 — 확인 못 함, 68.2), 7 맞음(파일에 들어갈 글이 맞아진다), 3 · 4 · 5 상관없음.
+
+| # | 결정 | 근거 |
+|---|---|---|
+| R1 | **Normal · Visual 키를 자판 위치로 읽는다** — 한글 상태에서 `ㅓ` 는 `j`, `Shift+ㅎ` 는 `G`, `ㅇㅇ` 는 `dd`. Insert 는 손대지 않는다(입력기 그대로 — 한글로 쓰던 사람은 `i` 뒤에 그대로 한글). 원인: Windows 한글 입력기는 keydown 의 `key` 를 `Process` 로 보내고, 패키지는 조합된 글자(`ㅓ`)를 `code` 없는 가짜 이벤트(`handleKey({ key })`)로 Vim 에 넘긴다 — Vim 코어의 "ASCII 가 아닌 글자 → `e.code`" 길이 비어 키가 삼켜졌다. 편집기 DOM 에 캡처 keydown 을 달아 `Process` 키의 `code`(`KeyA`~`KeyZ` 만) · Shift 를 기억하고, 가짜 이벤트를 읽는 **`Vim.vimKeyFromEvent` 를 감싸** 거기서 채운다(한 번 쓰고 잊는다, 진짜 keydown 은 `code` 가 있어 그대로). `r` 다음 글자처럼 글자를 그대로 받는 자리(`expectLiteralNext`)는 코어가 자판 위치로 바꾸지 않아 한글 자모가 들어간다(코드로 확인 — 실제 입력기는 68.2) | 사용자가 바라는 "Normal 은 영어, Insert 는 쓰던 말" 과 손에서는 같다. 패키지는 고치지 않는다 — 공개 API 한 곳을 감싼다 |
+| R2 | **`.` 반복 · 매크로(`q`)가 조합의 결과만 되풀이한다.** 코어는 Insert 중 바뀐 글을 `lastInsertModeChanges` 에 쌓는데 어댑터 `onChange` 가 `{ text }` 만 넘겨, 입력기가 바꿔 쓴 범위(ㄴ → 나 → 난 → 나느 → 는)가 버려지고 중간 글자가 모두 쌓였다. 최신판(`@replit/codemirror-vim` 6.4.0 · `-core` 0.1.0, 2026-12-11 `npm view`)이 지금 판이라 **`patch-package` 로 고친다**(devDependency + `postinstall`, `patches/`): 어댑터는 조합 변경(`input.type.compose`)에 `origin: '*compose'` 와, 커서 바로 앞을 바꿔 썼으면 바꾼 글(`removed`)을 넘긴다. 코어는 그만큼을 기록 끝의 글에서 덜어 내고(보통 — 기록이 `나` `는` 으로 남고 `".` 도 `나는`), 기록에 없는 글이면 Backspace(`InsertModeKey`)로 적는다. 패키지는 **자기 편집에도 같은 표시**(되돌리기 묶음용)를 달고 그중 일부(Insert 매핑의 앞 글자 지우기)는 Vim 작업 밖에서 돈다 — `dispatchChange` 동안 표시(`$dispatchingChange`)를 세워 가린다. 선택 위에서 시작한 조합은 전과 같다(`removed` 없음) | 매크로도 같은 기록을 써 함께 고쳐진다. 감싸서 고치기보다 작고 올려 보낼 수 있다(계획서). upstream 이슈 초안: `docs/upstream/codemirror-vim-ime-repeat.md`(보내지 않음) |
+| R3 | **`:` 명령 이름을 한글 자판으로 쳐도 알아듣는다** — `:ㅈ` = `:w`, `:ㅈㅂ` = `:wq`, `:%ㄴ/가/나/` = `:%s/가/나/`. 명령 이름 자리만 2벌식 → 영문(음절은 풀고, 겹자모는 두 키, 된소리 · ㅒ ㅖ 는 Shift). 범위 · 인자 · 찾을 글은 그대로 — `:set ㅜㅕ` 는 `:set ㅜㅕ`(파일 이름 · 글일 수 있다). `/` `?` 검색도 그대로. `:` 프롬프트만(프롬프트 앞 글자로 가린다) `CodeMirror.prototype.openDialog` 를 감싸 닫힐 때 바꾼다 — 명령 기록(`:` 의 ↑)에는 바꾼 글이 남는다 | 명령 이름은 영문뿐이라 한글이 올 일이 없다. 인자를 바꾸면 한글 파일 이름이 깨진다 |
+| R4 | **조합 중 `Esc` 한 번에 Normal 로**, 조합하던 글자는 남긴다. 원인: CodeMirror 는 조합 중 keydown 을 모든 처리기에서 뺀다(조합 중 키 무시) — Vim 이 Esc 를 못 받아 두 번 눌러야 했다(코드로 확인). 캡처 keydown 이 조합 중 Esc(Windows: `Process` + `code: Escape`, Mac: `Escape` + `isComposing`)를 보면 조합이 끝나기(`compositionend`)를 기다렸다가 다음 틱에 `<Esc>` — 마지막 글자가 문서에 들어간 뒤다. 이미 끝났으면 바로, 0.5초 안에 끝나지 않으면 그만둔다(전처럼 한 번 더). 그사이 Vim 이 Esc 를 받았으면 아무것도 하지 않는다 | 조합 중에 Normal 로 바꾸면 입력기가 늦게 확정한 글자가 Normal 키로 읽힌다 |
+| R5 | **브라우저 탭에서 Vim 이 처음 켜질 때 한 번 알린다**: "브라우저 탭에서는 Ctrl+W 가 탭을 닫습니다 — Vim Insert 의 단어 지우기(Ctrl+W)도요. Vim 은 설치한 앱 창에서 쓰기를 권합니다". 설치할 수 있으면 **앱으로 설치** 단추. 켤 때와 켠 채로 앱을 열 때 모두(`buildExtension` — 그 창에서 처음 Vim 을 붙일 때), **이 브라우저에 한 번**(`jaydocs.vim.tabNotice`, 정함 — 되돌릴 수 있음). 설치한 앱 창(`display-mode: standalone` · `window-controls-overlay`)과 Mac(탭 닫기가 ⌘W 라 `Ctrl+W` 는 페이지로 온다)은 알리지 않는다. 알 수 없으면(오래된 브라우저) 알리지 않는다 | 브라우저 탭의 `Ctrl+W` 는 페이지가 막을 수 없다. 매번 알리면 탭으로 쓰기로 한 사람에게 소음이다 |
+| R6 | 새 코드(`lib/vim/ime.ts` · `tabNotice.ts`)는 §69 · §70 · §72 의 Vim 코드와 함께 `lib/vim/extras.ts` 청크(7.8 kB, gzip 4.0 kB)에 든다 — `loadVim` 이 패키지와 같이 `import()`, 꺼져 있으면 받지 않는다(원칙 2). Vim 청크(`dist-*.js` 121 kB)는 패치만큼만 | 세션마다 `vimMode.ts` 에 정적 import 로 붙였다가 합칠 때(2026-12-11) 옮겼다 — 앱 번들(index)이 7.3 kB 줄었다 |
+
+코드: `lib/vim/ime.ts`(새 — 2벌식 표 `hangulToKeys` · `translateExCommand` · `rememberKey` · `withKeyPosition` · `isEscWhileComposing` · 편집기 플러그인 · `vimIme(m)`), `lib/vim/tabNotice.ts`(새 — `isAppWindow` · `shouldNoticeTab` · `noticeBrowserTab`), `lib/vim/ime.test.ts`(새), `lib/vimMode.ts`(`buildExtension` 에 두 줄), `patches/@replit+codemirror-vim+6.4.0.patch` · `patches/@replit+codemirror-vim-core+0.1.0.patch`(새), `package.json`(`patch-package` · `postinstall`), `docs/upstream/codemirror-vim-ime-repeat.md`(새), `docs/DEVELOPMENT.md`(`patches/`), `shortcuts-table.mjs`("Vim (켰을 때)" 무리에 세 줄 — 키가 새로 생기지 않아 `command` 없음).
+
+범위 밖: OS 한/영 자동 전환(웹은 못 한다), Insert 의 입력 언어 기억, `:set` 인자 · 마크 이름의 한글, 패치를 upstream 에 보내기(Jay).
+
+### 68.1 확인한 것
+
+`npm test`(이 절 새 20건 — 자판 위치 채우기 · 한 번만 쓰기 · 편집기에서 `ㅓㅓ` · `Shift+ㅎ` · `ㅇㅇ` · `Shift+ㅁ` · `Shift+ㅍ`, 2벌식 풀기 · 명령 이름만 바꾸기 · `:ㅇ` 실행, 조합 중 Esc 판정, 조합 뒤 `.` · `o` 뒤 `.` · 영문과 섞기 · `".` · 기록에 없는 글 → Backspace · Insert 매핑 `jk` 가드 · 매크로, 탭 알림 조건 · 한 번만). 조합 시험은 node 에서 실제 `EditorState` + 패키지의 어댑터 + 가짜 view 로 CM6 가 만드는 조합 트랜잭션을 흉내 냈다 — 패치 전에는 6건이 사용자 보고와 같은 꼴(`ㄴ나난나느는`)로 실패하고, 패치 뒤 통과. `$dispatchingChange` 가드를 빼면 `jk` 시험만 실패한다. `npm ci` 가 `postinstall` 로 패치를 적용한다(CRLF 로 풀린 패치 파일도 적용됨 — `core.autocrlf` 체크아웃). `npm run build` · `npm run lint`(새 경고 없음).
+
+dev `?opfs` + 내장 브라우저(포트 5181, `메모.txt`): 상단 `Vim` 단추로 켜면 R5 알림(이 브라우저에 처음), 새로고침 뒤에는 다시 뜨지 않는다. 실제 `EditorView` · vimPlugin 에서 — `Process` keydown(`KeyJ`) 뒤 `ㅓ` 입력(`execCommand('insertText')`)이 `j` 로(줄 이동, 글 안 들어감), `Shift+ㅎ` → 끝 줄, `ㅏ` → `k`, `ㅇㅇ` → 줄 지움. `code` 가 없으면 전처럼 삼켜진다(줄 그대로). `:` 프롬프트에 `ㅇ` + 실제 Enter → 줄 지움, `ㅈ` + Enter → 저장(탭의 ● 사라짐). 조합 트랜잭션을 dispatch 해 `o` 나는 `Esc` `.` → `나는` 한 줄 더, `qa` `A`나는`Esc` `q` → `@a` 가 `나는` 만. `compositionstart` → 글 → 조합 중 Esc keydown(`Process`, `code: Escape`, 229) 동안은 INSERT, `compositionend` 뒤 NORMAL 이고 `ㄴ` 은 남음. 조합이 먼저 끝난 뒤의 Esc · 보통 Esc 도 NORMAL. 콘솔 오류 없음.
+
+### 68.2 확인하지 못한 것 (TESTCASES §62)
+
+- **실제 한글 입력기**(Windows MS 한글 · Mac 2벌식)의 Normal 키 · Shift · `:` 의 한글 · `.` · 매크로 · 조합 중 Esc — 자동화는 입력기를 못 띄워 이벤트를 흉내 냈다. 특히 Windows 입력기가 조합 중 Esc 를 `Process` 로 보내고 조합을 확정하는지, 음절이 바뀔 때(`난` → `나느`) 변경이 하나로 오는지 둘로 오는지(둘 다 맞게 기록되게 만들었다)는 Jay 가 본다. Mac 의 한글 입력기는 keydown 의 `key` 가 다를 수 있다(원칙 6).
+- 설치한 앱 창 · Mac 에서 R5 알림이 뜨지 않는지, 설치할 수 있는 탭에서 **앱으로 설치** 단추.
+
+## 69. 줄 번호 · 마크 칸 (2026-12-11)
+
+Jay 요청(2026-12-11, Vim 사용자 피드백). 편집기에 줄 번호(절대 + 커서 줄과의 거리)를 두고, Vim 의 마크를 눈에 보이게 한다. 원칙 확인: 1 맞음(팔레트 명령 · `:set`, 키 없음 — 드문 동작), 2 주의 → L8(커서 이동마다 보이는 줄만, 지연은 69.1), 3 맞음(창마다 자기 커서 기준), 6 맞음, 7 맞음(설정은 브라우저에만, 파일에는 쓰지 않는다), 4 · 5 상관없음.
+
+| # | 결정 | 근거 |
+|---|---|---|
+| L1 | 상태 셋: **끔(기본) → 번호 → 번호 + 거리**. 모든 CodeMirror 편집기(`.md` 소스 · 하이브리드 · 분할, `.txt`, `.json`), Vim 을 꺼도 쓴다. 앱 전체에 하나, 이 브라우저에 남긴다(`jaydocs.lineNumbers`) | |
+| L2 | "번호 + 거리" 는 칸 둘 — `19 0` · `20 1`, 커서 줄이 0. 거리가 번호를 대신하지 않는다 | 절대 번호와 상대 번호를 함께 본다(요청) |
+| L3 | 팔레트 **줄 번호 보이기 바꾸기** 하나가 셋을 돈다. 이름 끝이 다음 상태(`→ 번호` · `→ 번호 + 커서와의 거리` · `→ 끄기`), 바꾸면 알림. 키 없음, 맥락 메뉴에도 넣지 않는다 | 드문 동작(단축키 규칙 2) |
+| L4 | Vim 의 `:set nu` · `nonu` · `rnu` · `nornu` (`m.Vim.defineOption`)가 같은 설정을 바꾼다. `nu` 는 끔이면 번호로(거리까지 켜져 있으면 그대로), `nonu` 는 모두 끔, `rnu` 는 번호 + 거리, `nornu` 는 거리만 끔 | 상태가 셋뿐이다(거리만 보이는 상태는 없다) |
+| L5 | `lineNumbersComp` 를 `baseExtensions` 의 `vimComp` 다음에 둔다. 바꾸면 열린 편집기 전부를 reconfigure(`MarkdownPane` 구독) | 커서 · 되돌리기 이력이 남고, 마크 칸이 번호 왼쪽에 온다 |
+| L6 | 하이브리드의 블록 위젯(표 · Mermaid · tsv-view) 옆에는 가린 첫 줄의 번호 · 거리를 적는다. 거리는 **실제 줄 수**다(접힌 절도 줄 수만큼). 줄 사이에 끼운 위젯(그림)은 번호가 없다 | CodeMirror 기본 줄 번호는 위젯 옆을 비운다 |
+| L7 | **Vim 에서 횟수를 준 `j` / `k`(`5j`)는 문서 줄을 센다** — 패키지의 `moveByLines` 를 `lib/vim/countedLines.ts` 로 덮어쓴다. 바꾼 곳은 조건 하나(횟수 2 이상이면 화면 이동을 따르지 않는다). 횟수 없는 `j` / `k` 는 전처럼 위젯 · 접힌 절을 건너뛴다(§62 V9) | 패키지는 화면으로 내려간 곳이 더 멀면 그쪽을 택하는데, 화면 이동은 위젯 · 접힌 절을 0줄로 센다 — 위젯을 건너는 `3j` 가 3번 줄에서 6번이 아니라 11번 줄에 갔다(하이브리드 실측). 상대 번호를 보고 `5j` 를 치면 어긋난다. **패키지를 올리면 원본(`@replit/codemirror-vim-core` 0.1.0)과 견줘 본다** |
+| L8 | 거리 칸은 커서 **줄**이 바뀔 때만 다시 그린다(`lineMarkerChange`). 그리는 것은 CodeMirror 가 보이는 줄만. 폭은 문서 줄 수의 자릿수 | 원칙 2. 칸이 흔들리지 않게 |
+| M1 | **마크 칸**: Vim 이 켜져 있으면 줄 번호 왼쪽에 그 줄의 마크 글자(한 줄에 둘이면 `ab`). `a`–`z` · `A`–`Z` 만 | `<` `>`(마지막 Visual 범위)는 Visual 마다 움직여 시끄럽다 |
+| M2 | `m.getCM(view).state.vim.marks` 를 읽는다. 명령이 끝날 때(`vim-command-done`)와 문서가 바뀔 때, 달라졌으면 다시 그린다 | `ma` · `:delm` 은 문서도 선택도 바꾸지 않아 편집기가 모른다. 마크는 몇 개뿐이라 가볍다 |
+| M3 | 줄 번호를 꺼도 보인다. 마크가 없으면 빈 좁은 칸(글자 하나 폭, 약 16px). 접힌 절 · 블록 위젯이 가린 줄의 마크는 그 블록 옆에 모아 적는다. Vim 을 끄면 칸이 없다 | `ma` 때 글이 옆으로 밀리지 않게 |
+
+패키지 동작이라 바꾸지 않은 것: 마크한 줄을 `dd` 로 지우면 마크는 다음 줄로 옮겨 간다. 마크는 **편집기마다**다 — 같은 문서를 둘로 나눠도 다른 쪽에는 보이지 않고, 편집기를 닫으면(탭 닫기 · 앱 다시 열기) 사라진다.
+
+코드: `lib/lineNumbers.ts`(새 — 설정 · 구독 · 팔레트 이름 · `:set` 옮기기 · `lineNumbersExtension` · `lineNumbersComp`), `lib/vim/gutter.ts`(새 — 마크 읽기 · 마크 칸 · `:set` 옵션, `vimGutter(m)`), `lib/vim/countedLines.ts`(새 — L7), 테스트 셋. `lib/vimMode.ts`(import · `buildExtension` 한 줄), `lib/cm.ts`(`lineNumbersComp`), `MarkdownPane.tsx`(구독), `Workbench.tsx`(팔레트 `cycleLineNumbers`), `shortcuts-table.mjs`(마크다운 그룹에 키 없는 줄 하나 · 새 그룹 `Vim (켰을 때)`). `@replit/codemirror-vim` 은 타입만 import 한다(§62 V2).
+
+### 69.1 확인한 것
+
+`npx tsc -b` · `npm test`(이 절 새 16건 — 설정 · 돌림 · `:set` 옮기기 · 거리 계산 6, 마크 읽기 5, 횟수 이동 5) · `npm run build` · `npm run lint`.
+
+dev `?opfs` + 내장 브라우저(1100×720): 세 상태, 팔레트 이름이 다음 상태, 새로고침 뒤 유지, 분할한 두 창이 각자 커서 기준, 밝게 · 어둡게, `.json` 의 칸 순서(마크 · 번호 · 거리 · lint). `:set` 의 `nu` · `nonu` · `rnu` · `nornu` · `nu!` · `nu?` · 긴 이름. `ma` · `mb` · 한 줄 둘 · `:delm a` · `:delm b Z`, 번호를 꺼도 마크 칸, 위젯 · 접힌 절의 마크. 하이브리드: 위젯 옆 번호 · 거리, `3j` · `8j` · `6k` · `9k` 가 문서 줄대로, 횟수 없는 `j` 는 위젯을 건너뜀, `d3j` 가 4줄.
+
+지연(ms, 중앙값 400번 — `view.dispatch` 하나 + 레이아웃 강제, dev 서버, 창을 숨긴 내장 브라우저):
+
+| | 끔 | 번호 | 번호 + 거리 |
+|---|---|---|---|
+| 5만 줄 · 커서 이동 | 5.2 | 6.7 | 7.5 |
+| 5만 줄 · 입력 | 7.9 | 7.8 | 8.5 |
+| 500줄 · 커서 이동 | 0.9 | 2.6 | 3.8 |
+| 500줄 · 입력 | 2.3 | 2.3 | 2.6 |
+
+커서 이동이 번호는 +1.5ms 안팎(커서 줄 번호 강조), 거리는 +2~3ms 늘고, 문서 크기가 아니라 보이는 줄 수를 따른다. 입력은 거의 같다. 5만 줄 · Vim · 마크 5개에서도 같은 폭(이동 끔 4.9 · 거리 7.0).
+
+### 69.2 확인하지 못한 것 (TESTCASES §63)
+
+- 실제 키보드 · 한글 IME · Mac · Edge 앱 · 실제 폴더. 앞에 띄운 창에서의 체감 지연(위 수치는 숨긴 창). 횟수 이동이 접힌 절 **안** 줄에 닿는 경우.
+
+## 70. Vim 명령 — 창 · 탭 · 접기 (2026-12-11)
+
+Vim 사용자 피드백(2026-12-11 계획서의 F7 · F8 · F9 · P1 · P3). Jay 결정: `Ctrl-w` 창 키는 설치한 앱 창에서만 켠다(계획서 §5 결정 1, 예). 원칙 확인: 1 맞음(어디서나 되는 Vim 길 + 팔레트 방향 포커스 넷, 키 안내 W10), 2 맞음(Vim 키는 패키지를 불러올 때 한 번 등록 — 패키지 청크는 그대로), 3 맞음(창 사이를 오가고 창마다 커서는 그대로), 5 맞음(구조 잡기 — 절 접기), 6 주의 → W8(`Ctrl-w` 는 앱 창에서만, 같은 일은 어디서나 W1 · W4 · W7 로), 7 맞음(접기는 화면만), 4 상관없음.
+
+| # | 결정 | 근거 |
+|---|---|---|
+| W1 | `:` 명령 — `:vs` · `:vsplit` 오른쪽에 분할(`split`, `Ctrl+\`), `:sp` · `:split` 아래에 분할(`splitDown`, §60), `:q` · `:quit` 탭 닫기(`closeTab` — 저장 안 한 변경이 있으면 앱 대화상자로 묻는다, `Alt+W` 와 같은 길), `:wq` · `:x` 저장하고 닫기, `:e` 파일 검색(W6). `Vim.defineEx` 로 넣는다. 줄임은 Vim 과 같고 코어의 `:s` · `:se` · `:w` 를 가리지 않는다(코어는 긴 줄임부터 찾는다 — `:sp` 는 split, `:s` 는 그대로 substitute) | Vim 손 그대로. 피드백 F7 · F8 의 "어디서나 되는 길" |
+| W2 | `:q!` 는 `:q` 와 같다 — 묻지 않고 버리지는 않는다. `:wq` · `:x` 는 저장 안 한 것만 저장하고(같은 글을 다시 쓰지 않는다), 저장하지 못하면(충돌 · 읽기 전용 · 오류) 닫지 않고 알린다("저장하지 못해 닫지 않았습니다 — 이름") | 저장 안 한 글을 묻지 않고 버리는 길을 앱에 만들지 않는다 |
+| W3 | `:vs` · `:sp` 는 `Ctrl+\` 처럼 새 창을 만들고 포커스는 지금 창에 둔다(Vim 은 새 창으로 간다). 새 창으로는 `Ctrl-w l` · 팔레트 "포커스: 오른쪽 창" | 같은 명령은 키 · 팔레트 · 단추 · Vim 어디서나 같은 결과 |
+| W4 | `gt` · `gT` · `{n}gt` → 다음 · 이전 · n번째 탭(`nextTab` · `prevTab` · `tabN` — `Alt+]` · `Alt+[` · `Alt+n`). 앱의 탭은 탭 묶음마다라 지금 묶음 안에서. `{n}gT` 는 n번 앞으로, `{n}gt` 는 1~9 만(그 너머는 아무것도 하지 않는다). `Vim.defineAction` + `mapCommand`(Normal) | |
+| W5 | 절 접기 키(`.md` 편집기만 — 편집기 언어가 markdown, `.txt` · `.json` 에서는 아무것도 하지 않는다): `zc` 접기(거듭 누르면 바깥 절, `Ctrl+Alt+[`), `zo` 펴기(`Ctrl+Alt+]`), `za` 토글(새 `toggleSectionAtCursor` — 커서 절이 접혀 있으면 펴고 아니면 접는다, 바깥으로 올라가지 않는다), `zM` 모두 접기 · `zR` 모두 펴기. 모두 `md/folding.ts` 의 함수라 접힌 상태 기억(§52)이 그대로 돈다(MarkdownPane 이 접기 효과를 보고 남긴다). 커서는 `Ctrl+Alt+[` 와 같이 제목 줄 끝으로, 접은 뒤 `j` · `k` 는 접힌 줄을 건너뛴다 | 코어의 `z` 키(`zz` `zt` `zb`)는 그대로 |
+| W6 | `:e` → 파일 검색(`fileSearch`, `Ctrl+P`). `:e 이름` → 검색 칸을 그 글자로 채워 연다(`fileSearch` 명령이 글자 인자를 받는다 — overlay `files.query` → 팔레트 `initialQuery`) | 계획서 P3. 기존 창으로 잇기만 |
+| W7 | 방향으로 창 옮기기 — 팔레트 **포커스: 왼쪽 창 / 오른쪽 창 / 위 창 / 아래 창**(`focusPaneLeft` …). 키는 주지 않는다(단축키 규칙 2 — 앱 창의 Vim 에서는 W8). 문서가 열린 탭 묶음들(선택된 탭의 내용 칸)과 펴진 파일 트리의 화면 자리(rect)로 고른다(`lib/paneDirection.ts`): 그쪽에 있는 창(나누는 막대 4 px 은 봐준다) 중 옆 축으로 겹치는 것 → 가까운 것 → 같으면 앞에 쓰던 창(§57 의 기록, 트리에서 오면 마지막으로 쓰던 창) → 옆 축 가운데가 가까운 것. 왼쪽 끝에서 왼쪽은 파일 트리(펴져 있을 때). 지금 자리는 포커스가 든 트리 · 문서 창이고, 팔레트에서 부르면 마지막으로 포커스가 있던 자리. 집중 모드(§59)에서는 보이는 창만. 포커스는 F6 과 같은 길(`setActiveTabset` → `focusTabPane`). 그쪽에 창이 없으면 아무것도 하지 않는다(Vim 처럼 — 창이 하나뿐이면 알림) | Vim 의 `Ctrl-w h/j/k/l` 은 커서 자리로 고르지만 앱에는 창마다 커서가 없다 — 겹침 · 거리 · 직전 창으로 |
+| W8 | `Ctrl-w` 창 키 — **설치한 앱 창에서만**(`display-mode: standalone` · `window-controls-overlay`, Jay 결정 2026-12-11). `Ctrl-w` 뒤 `h` `j` `k` `l` 방향(Vim 대로 `h` 왼쪽 · `l` 오른쪽 — 피드백의 반대 표기는 오타로 본다), `v` · `s` 분할, `w` · `W` 다음 · 이전 창(F6 · Shift+F6), `p` 직전 창(`Ctrl+Alt+O`), `c` · `q` 탭 닫기. Normal · Visual. 코어의 Normal `<C-w>`(아무것도 하지 않는 키)를 `Vim.unmap` 으로 뺀다 — 코어는 온전히 맞는 키를 먼저 돌려 두 키가 이어지지 않는다. Vim 이 받은 `Ctrl+W` keydown 은 `preventDefault` 된다(dev 에서 확인) — 앱 창은 그것으로 창을 닫지 않을 것으로 본다(Chromium 이 앱 창에서는 예약 키를 두지 않는다는 개발자 보고, 공식 문서는 못 찾았다). 브라우저 탭에서는 키가 페이지에 오기 전에 브라우저가 탭을 닫는다 — 와도 아무것도 하지 않는다. Insert 의 `Ctrl+W`(단어 지우기)는 그대로. 둘째 키에 Ctrl 을 붙인 꼴(`Ctrl-w Ctrl-h`)은 넣지 않는다 — `Ctrl+H` · `Ctrl+S` · `Ctrl+P` 가 앱 키라 반만 된다 | 원칙 6 · CLAUDE.md 의 `Ctrl+W` 금지와 부딪힌다 — 앱 단축키가 아니라 Vim 을 켠 사람만 쓰는 Vim 키이고, 같은 일은 어디서나 W1 · W4 · W7 로 된다(계획서 §5 결정 1). **Edge 앱 창에서 `Ctrl+W` 가 창을 닫으면(막을 수 없으면) W8 을 뺀다** — 확인은 Jay(TC-6409) |
+| W9 | Vim 명령은 그 편집기의 탭에서 돈다. 앱 명령은 Vim 이 키 · `:` 처리를 마친 뒤(`setTimeout 0` — 명령 줄이 닫히고 편집기에 포커스가 돌아온 뒤)에 부르고, 활성 탭이 그 편집기의 탭이 아니면 먼저 고른다(숨은 명령 `activateTab`) | 탭을 닫거나 포커스를 옮겨도 Vim 이 사라진 편집기를 만지지 않게 |
+| W10 | 키 안내 — 단축키 표에 그룹 **Vim (켰을 때)**(마크다운 그룹 바로 뒤 → F1 · `SHORTCUTS.md`). 안내 창(`Shift+F1`, §46)의 `hint.when` 에 `vim`(Vim 이 켜져 있을 때만)을 새로 두고, 조건을 공백으로 여럿 쓸 수 있게 했다(`vim markdown`). Vim 줄은 그 자리의 맨 앞 — 편집기 자리는 줄이 많아 뒤에 두면 잘린다. 단 줄: `:vs / :sp` · `gt / gT` · `za`(.md). Vim 을 켜고 끄면 안내 창이 다시 읽는다. 다른 Vim 키(`gf` · `:set nu` …)의 줄은 다른 작업과 합친 뒤 단다 | 계획서 P1. 원칙 1 "단축키는 발견할 수 있어야" |
+
+코드: `lib/vim/windows.ts`(새 — `registerWindowKeys` · 표 `EX_COMMANDS` · `WINDOW_KEYS` · `tabKeyCommands` · `isAppWindow` · `isMarkdownEditor`), `vim/windows.test.ts`, `lib/vimMode.ts`(`buildExtension` 에서 한 줄), `lib/paneDirection.ts`(새) · `paneDirection.test.ts`, `lib/md/folding.ts`(`toggleSectionAtCursor`) · 테스트, `Workbench.tsx`(팔레트 넷 · 숨은 `activateTab` · `saveCloseTab` · 마지막 자리 기록), `App.tsx`(`fileSearch` 가 글자를 받는다), `lib/keyHints.ts`(`vim` 조건 · 맨 앞) · 테스트, `KeyHints.tsx`(Vim 상태 구독), `shortcuts-table.mjs` · `SHORTCUTS.md`. 새 코드는 패키지를 정적으로 부르지 않는다(타입만) — 패키지는 여전히 `dist-*.js` 청크 하나이고, 이 모듈(작다)은 index 에 들어간다.
+
+범위 밖: `:wa` · `:qa` · `:new` · `:tabnew`, `Ctrl-w` 의 크기 바꾸기(`+` `-` `<` `>` `=`) · `o`(이 창만) · 창 바꾸기(`x` `r`), Vim 탭(`:tabnext`)과 앱 탭 묶음의 구분.
+
+### 70.1 확인한 것
+
+`npm test`(이 절 새 14건 — `gt` 표 · `:` 줄임 · `Ctrl-w` 방향 · 부르는 명령이 등록돼 있는지 · `.md` 판정 · 앱 창 판정 · 두 번 등록, 방향 고르기 5 · `za` 토글 · 안내 창의 Vim 줄) · `npm run build` · `npm run lint`(바꾼 파일에 경고 없음).
+
+dev `?opfs`(포트 5183) + 내장 브라우저, 키는 편집기에 keydown 을 보내서(`:` 입력 칸은 값을 넣고 Enter): `:vs` 오른쪽 창, `:sp` 아래 창, `:q` 세 번으로 창이 하나씩 닫히고 포커스가 남은 창으로, `:e 코드` → 파일 검색 칸 "코드", `:e` → 빈 칸, `gt` · `gT` · `3gt` · `1gt` · `2gT` · `9gt`(그대로). 고친 탭에서 `:q` → "저장하지 않은 변경 … 버리고 닫을까요?"(취소하면 편집기로), `:wq` → 묻지 않고 저장 · 닫기. `zc`(두 번 — 바깥 절) · `zo` · `za`(두 번) · `zM` · `zR`, 접은 뒤 `j` 가 접힌 줄을 건너뜀, `jaydocs.folds:docs/아이템.md` 에 남음, `.txt` 에서 z 키는 아무것도 안 함. 팔레트 "포커스: 오른쪽 창"(트리에서 부르면 마지막으로 쓰던 창). `matchMedia` 를 앱 창으로 흉내 내고 `Ctrl-w` `h` `j` `k` `l`(왼쪽 끝 `h` → 트리) · `w` · `W` · `p`(두 번 — 오감) · `c` · `s` · `v` — `Ctrl+W` keydown 이 `preventDefault`. 흉내를 끄면(브라우저 탭) `Ctrl-w h` 는 아무것도 안 함. 안내 창: Vim 을 켠 `.md` 편집기에서 맨 위 세 줄, `.txt` 는 `za` 없음. 콘솔 오류 없음.
+
+### 70.2 확인하지 못한 것 (TESTCASES §64)
+
+- **Edge 앱 창에서 `Ctrl+W` 가 창을 닫지 않는지**(W8 의 조건 — 닫으면 W8 을 뺀다). 실제 키보드의 `:` · Shift 조합, 한글 자판 상태의 `gt` · `za`(자판 위치 읽기 작업과 합친 뒤), 충돌 중인 문서의 `:wq`(코드로만), Mac.
+
+## 71. Vim 키 충돌 고르기 (2026-12-11)
+
+Vim 사용자 피드백(2026-12-11, 계획서 F2 · F10). Jay 결정(계획서 §5 결정 2): 충돌 여덟 키의 앱 / Vim 고르기만 넣는다. IdeaVim 의 "Shortcut Conflicts" 처럼 앱과 Vim 이 둘 다 뜻을 가진 키마다 받을 쪽을 고른다 — §62 가 범위 밖에 둔 "키 맵 바꾸기" 를 이만큼만 연다. 일반 다시 매핑 · `.vimrc` 는 여전히 하지 않는다. 원칙 확인: 1 맞음(팔레트 · 맥락 메뉴 · 대화상자가 모두 키보드로 된다. 고르기는 드문 동작이라 키는 주지 않는다 — 단축키 규칙 2), 6 맞음(Mac ⌘ — VK5), 7 맞음(설정은 브라우저에만), 2 상관없음(표는 작고 판정은 Set 하나), 3 · 4 · 5 상관없음.
+
+표(`lib/vimKeys.ts` 의 `VIM_KEYS`, 기본값 굵게). Vim 쪽 뜻은 `@replit/codemirror-vim-core` 0.1.0 의 기본 키맵에서 읽었다.
+
+| 키 | 앱 | Vim (Normal · Visual) | Insert 모드에서 Vim | 기본 |
+|---|---|---|---|---|
+| `Ctrl+P` | 파일 검색 | 한 줄 위 (`<C-p>` = `k`) | 받지 않음 | **앱** (F2) |
+| `Ctrl+F` | 찾기 | 한 쪽 아래 | 받지 않음 | **앱** (§62) |
+| `Ctrl+B` | 파일 트리 접기 / 펴기 | 한 쪽 위 | 받지 않음 | **Vim** |
+| `Ctrl+D` | 같은 단어 하나 더 선택 | 반 쪽 아래 | 내어쓰기 | **Vim** |
+| `Ctrl+V` | 붙여넣기 | 블록 선택 (VISUAL BLOCK) | 받지 않음 | **Vim** |
+| `Ctrl+A` | 모두 선택 | 커서의 숫자 +1 | 받지 않음 | **Vim** |
+| `Ctrl+X` | 잘라내기 | 커서의 숫자 −1 | 받지 않음 | **Vim** |
+| `Ctrl+Y` | 다시 실행 | 화면을 한 줄 위로 | 받지 않음 | **Vim** |
+
+**고른 쪽이 받는 모드**: "앱" 을 고르면 Normal · Visual · Insert 모두 앱이다. "Vim" 을 고르면 Normal · Visual 에서 Vim 이고, Insert 에서는 `Ctrl+D`(내어쓰기)만 Vim 이며 나머지 일곱은 앱으로 간다(Vim 코어가 Insert 문맥의 매핑만 본다 — `Ctrl+V` 붙여넣기 · `Ctrl+A` 모두 선택은 Insert 에서 늘 된다). `Ctrl+S` 저장 · `Ctrl+H` 바꾸기는 Vim 쪽 뜻이 없어 표 밖에서 늘 앱이다. 그 밖의 Ctrl 키(`Ctrl+U` · `Ctrl+R` · `Ctrl+O` · `Ctrl+I` · `Ctrl+E`)는 앱 쪽 뜻이 없어 Vim 이다.
+
+| # | 결정 | 근거 |
+|---|---|---|
+| VK1 | 표는 **한 곳** `lib/vimKeys.ts`: 키 · 앱 동작 · Vim 동작 · Insert 에서의 Vim 동작 · 기본값. 앱 키 판정(`vimMode.ts` 의 `isAppKey`)과 대화상자가 같이 읽는다(CLAUDE.md "한 곳에서 관리하는 표"). 테스트가 Vim 코어의 `vim.js` 를 읽어 여덟 키가 Normal 매핑을 갖고 Insert 매핑은 `Ctrl+D` 뿐인지 본다 | 패키지를 올려 키맵이 바뀌면 테스트가 깨져 표를 고치게 된다 |
+| VK2 | **기본값은 §62 의 동작에 `Ctrl+P` 앱(F2)만 바뀐 것**. Vim 의 `<C-p>` 는 `k` 와 같아 잃는 것이 없다 | 고르기를 안 쓰는 사람에게는 `Ctrl+P` 만 바뀐다 |
+| VK3 | **앱 키 길을 바꿨다.** 앱 키 처리기(`appKeysFirst`)는 늘 `false` 를 돌려주고 그 keydown 을 "Vim 건너뛰기" 로 표시만 한다(`WeakSet`). Vim 어댑터가 키를 읽는 자리 `Vim.vimKeyFromEvent`(공개 API — 편집기 keydown 이 Vim 키가 되는 곳은 어댑터의 `handleKey` 하나)를 감싸 표시된 이벤트는 "키 없음" 으로 — Vim 은 손대지 않고 넘긴다. 그 뒤는 보통 길: 편집기 키맵(저장 · 찾기 · 바꾸기 · 모두 선택 · 같은 단어 더 · 다시 실행) → 전역 키 처리기(파일 검색 · 트리, 읽기 전용의 `Ctrl+S`) → 브라우저 기본 동작(붙여넣기 · 잘라내기). 감쌀 때 지금 값을 감싸 다른 곳이 감싸도 사슬이 된다 | **CodeMirror 6 은 `domEventHandlers` 가 `true` 를 돌려주면 그 자리에서 `preventDefault` 한다**(`InputState.runHandlers`). §62 의 처리기는 편집기 키맵이 받지 않은 키에 `true` 를 돌려줘서, 전역 키 처리기가 그 키를 "막힌 키" 로 보고 건너뛰었다 — `Ctrl+P` 를 앱 키에 넣기만 하면 Normal · Insert 모두 파일 검색이 열리지 않았다(dev 화면에서 재현). 붙여넣기 · 잘라내기는 막히면 아예 안 된다(웹 페이지는 붙여넣기를 대신 할 수 없다) |
+| VK4 | 판정 `isAppKey(e)`: Ctrl(Mac ⌘) 하나 + Shift · Alt 없음 + 물리 키(`code`)가 앱 키. `code` 가 비면(가상 키보드 · 자동화의 `Ctrl+V`) 글자에서 읽는다 — 전역 키(`comboFromEvent`)와 같은 순서. 고르면 Set 만 다시 만들어 바로 적용된다(편집기 `reconfigure` 없음) | 자판 배치와 상관없이 같은 자리의 키 |
+| VK5 | **Mac 은 ⌘**(표기 `⌘P`). 다만 코드로 보면 Vim 은 ⌘ 를 `<M-…>` 로 읽고 그런 매핑이 없어, ⌘ 키는 고른 쪽과 상관없이 앱으로 가고 Vim 의 뜻은 Ctrl 키로 된다 — Mac 에서는 충돌이 없다. 대화상자가 Mac 에서 한 줄로 알린다 | 원칙 6. 확인: Jay(Mac) |
+| VK6 | 화면: **팔레트 "Vim: 키 충돌 고르기"**(Vim 이 켜져 있을 때만 — 꺼져 있으면 팔레트에서 흐리고 메뉴에서 빠진다), **편집기 맥락 메뉴**(`Alt+Enter`, "Vim 모드 끄기" 바로 뒤, 미리보기 전용은 빼고), **상단 Vim 단추의 맥락 메뉴**(단추에서 `Alt+Enter` · 오른쪽 클릭 — 머리 "Vim 모드", 항목은 켜기 / 끄기 · 키 충돌 고르기 둘. 막대의 다른 자리는 브라우저 메뉴 그대로). 대화상자(`components/VimKeysDialog.tsx`, App 의 창 하나): 표 — 키 · 앱 동작 · Vim 동작(Normal, `Ctrl+D` 는 Insert 뜻도) · 받는 쪽([앱 \| Vim], 기본과 다르면 "기본 …"). 키: `↑` `↓` 줄 · `Home` `End` · `←` 앱 · `→` Vim · `Space` 바꾸기 · `Enter` · `Esc` 닫기 · `Tab` 은 창 안에서만(표 → 기본값으로 → 닫기). 표 아래에 Insert · `Ctrl+S` · `Ctrl+H` 안내 한 줄, **기본값으로** 단추 | §24.6 N4 의 대화상자 규칙: 포커스가 창 밖으로 나가면 도로 가져오고, 닫으면 연 자리(편집기 · Vim 단추 · 팔레트를 열기 전 자리)로. 떠 있는 동안 전역 키는 돌지 않는다(App 의 창 규칙 — §24.7 X5) |
+| VK7 | 이 브라우저에 기억: `jaydocs.vim.keys` — **기본과 다른 키만** JSON(`{"KeyB":"app"}`), 모두 기본이면 지운다. 모르는 키 · 값 · 깨진 글은 버린다 | 나중에 기본값을 바꾸면 손대지 않은 키는 새 기본을 따른다 |
+| VK8 | 알아 둘 것: 앱을 고른 `Ctrl+V` 로 Normal 에서 붙여넣으면 글은 커서에 들어가고 Vim 상태는 INSERT 가 된다(패키지가 Normal 에서 들어온 글을 그렇게 다룬다 — 오른쪽 클릭 붙여넣기와 같다). `Esc` 로 돌아온다 | dev 화면(`ClipboardEvent`) |
+
+코드: `lib/vimKeys.ts`(새 — 표 · 기본값 · 저장 · `appKeyCodes()` · `keyLabel`), `vimKeys.test.ts`(새), `lib/vimMode.ts`(`APP_KEYS` → `appKeyCodes()`, `isAppKey` 의 `code` 없을 때, `appKeysFirst` 를 표시만 하게, `buildExtension` 에서 `Vim.vimKeyFromEvent` 감싸기), `vimMode.test.ts`(`Ctrl+P`), `components/VimKeysDialog.tsx` · `.css`(새), `App.tsx`(창 `vimKeys` · 명령 `vimKeyConflicts` · Vim 단추의 자리 읽기 · 오른쪽 클릭), `lib/contextMenu.ts`(`AppSpot.vim`, 편집기 메뉴에 한 줄), `contextMenu.test.ts`, `shortcuts-table.mjs`(전역 그룹의 Vim 줄 · 고르기 줄 — 키가 없어 `command` 는 달지 않는다), `CLAUDE.md`(한 곳에서 관리하는 표).
+
+범위 밖: 일반 키 다시 매핑 · `.vimrc` · 여덟 키 밖의 키, 그리드의 Vim 키.
+
+### 71.1 확인한 것
+
+`npx tsc -b` · `npm test`(이 절 새 9건 — 표 · 기본값 · Vim 코어 키맵 대조 · 저장 · 표 밖 키 · 저장 글 읽기 · `isAppKey` 판정 · Mac · 맥락 메뉴) · `npm run build` · `npm run lint`(새 경고 없음).
+
+dev `?opfs` + 내장 브라우저(5184): Vim 을 켜고 `코드.md` 의 Normal 에서 `Ctrl+P` → 파일 검색, `i` 로 Insert 에서 `Ctrl+P` → 파일 검색(F2). 팔레트로 대화상자 — 표에 포커스, `↓↓` `←` 로 `Ctrl+B` 앱, `↓↓` `Space` 로 `Ctrl+V` 앱, 바로 `jaydocs.vim.keys` = `{"KeyB":"app","KeyV":"app"}`, "기본 Vim" 표시, `Tab` 이 표 → 기본값으로 → 닫기 → 표로 돈다, `Esc` 로 닫으면 편집기로. Normal 의 `Ctrl+B`(앱) → 트리가 접히고 포커스 · `VIM: NORMAL` 그대로. 새로고침 뒤에도 남고, Normal 의 `Ctrl+V`(앱) → keydown 이 막히지 않고 창까지 가며 Vim 은 NORMAL 그대로, `ClipboardEvent` 붙여넣기는 Normal 에서 커서에 붙는다(VK8). Vim 단추 오른쪽 클릭 · `Alt+Enter` → 메뉴 "Vim 모드" 두 항목, 거기서 연 대화상자를 닫으면 Vim 단추로. 편집기 `Alt+Enter` 메뉴에 "Vim 모드 끄기" 다음 "키 충돌 고르기". **기본값으로** → 저장 칸이 지워지고 `Ctrl+V` → VISUAL BLOCK, `Ctrl+B` → 트리 그대로(Vim). 바뀐 길의 회귀: Normal 의 `Ctrl+F` 찾기 패널 · `Ctrl+H` 바꾸기 칸 · `Ctrl+S` 저장. Vim 을 끄면 팔레트의 항목이 흐리고 Vim 단추 메뉴는 켜기 하나. 콘솔 오류 없음.
+
+### 71.2 확인하지 못한 것 (TESTCASES §65)
+
+- 실제 키보드의 `Ctrl+V` 붙여넣기 · `Ctrl+X` 잘라내기(자동화의 `Ctrl+V` 는 clipboard 이벤트를 일으키지 않는다), 앱으로 고른 `Ctrl+A` · `Ctrl+D` · `Ctrl+Y` · `Ctrl+X`(코드 · 테스트로만), Mac(VK5), Edge 앱, 실제 폴더.
+
+## 72. 링크 따라가기 넓히기 · gf · gd (2026-12-11)
+
+Jay 의 Vim 사용자 피드백(계획서 F12 · P4). 전에는 "커서의 링크 열기"가 문서 링크만 열었다. 원칙 확인: 1 맞음(팔레트 · 맥락 메뉴 · Vim 키), 2 맞음(Vim 패키지는 여전히 켤 때만, `lib/vim/` 은 타입만 import), 3 · 4 · 6 상관없음, 5 맞음(링크로 문서를 오가는 것은 Obsidian · GitHub 관행), 7 맞음(파일에 쓰지 않는다).
+
+| # | 결정 | 근거 |
+|---|---|---|
+| L1 | 링크 종류 판단은 한 곳(`lib/md/links.ts` `classifyLink`): `문서.md` · `문서.md#제목`(열 수 있는 형식만) · `#제목`(같은 파일 이름을 적은 `이문서.md#제목` 도) · `http(s)://` · 글 속의 맨 주소와 `<주소>`. 그 밖의 스킴(`mailto:`) · `//` · 문서가 아닌 파일은 링크로 보지 않는다. 편집기의 커서 · 미리보기 · 하이브리드 표 · 맥락 메뉴가 같은 판단을 쓴다 | 길마다 다르게 열리지 않게 |
+| L2 | 제목 앵커는 **GitHub 식** — 소문자, 글자 · 숫자 · `_` · `-` 만 남기고 공백 하나마다 `-`, 한글 그대로, 같은 제목이 또 나오면 `-1` · `-2`. 앵커 자리에 제목 글을 그대로 적은 것도 받는다 | 같은 문서를 GitHub 에서 봐도 링크가 산다 |
+| L3 | `#제목` 은 목차 · `이름#제목`(§47)과 같은 길(`requestLine`)로 가서 제목을 **맨 위**로. 같은 문서 안이면 그 창만 움직이고 뒤로 · 앞으로(§50)에 적는다. 미리보기 전용 · 분할에서 스크롤 맞추기를 끈 때는 미리보기도 내린다. 제목이 없으면 문서만 열고 "제목을 찾지 못했습니다: #…" | |
+| L4 | 웹 주소는 새 브라우저 탭(`noopener,noreferrer`). "오른쪽 창에 열기"는 웹 주소에는 없다 | |
+| L5 | 맥락 메뉴 이름이 종류를 따라간다 — "링크 열기" · "링크 열기 — 이 문서의 제목으로" · "링크 열기 — 새 브라우저 탭", 오른쪽은 "링크를 오른쪽 창에 열기". 팔레트 "커서의 링크 열기 (문서 · #제목 · 웹 주소)". 키는 새로 주지 않는다(`Alt+Enter` 와 Vim 의 `gf` 가 길) | 단축키 규칙 2 |
+| L6 | 미리보기 · 훑어보기 · 하이브리드 표 칸의 `<a>` 는 `components/MdLink.tsx` 하나. 문서 · `#제목` 링크는 `data-doc-link`(§40) · `data-doc-anchor` · `data-doc-here` 를 달고 앱 안에서 따라간다. 각주(`#user-content-…`)는 그 글 안에서만 스크롤. 하이브리드의 고칠 수 있는 표는 칸을 누르면 전처럼 편집이 시작된다(읽기 전용일 때만 누르면 따라간다) | |
+| G1 | Vim Normal 의 **`gf` · `gd`** = 커서의 링크 따라가기(`m.Vim.defineAction` + `mapCommand`, 앱 동작은 `runCommand('openLinkAtCursor')`). 링크가 아니면 조용히. 같은 문서의 제목으로 가면 Vim 점프로도 적어 `Ctrl+O` 로 링크 자리에 돌아온다 | `gf` 는 파일, `gd` 는 정의 — 링크에는 둘 다 자연스럽다 |
+| G2 | Vim 점프 목록을 **편집기마다 하나**로 갈아 끼운다(`getVimGlobalState_().jumpList`). 패키지의 목록은 앱 전체에 하나라, `Ctrl+O` 가 다른 문서에서 뛴 줄 번호로 지금 문서의 커서를 옮겼다 | 문서를 넘는 이동은 앱의 뒤로 · 앞으로가 한다 |
+| G3 | `Ctrl+O` 가 목록의 처음이면 앱의 **뒤로**(`navBack`, `Alt+,`), `Ctrl+I` 가 끝이면 **앞으로**(`navForward`). 패키지의 `jumpListWalk` 동작만 갈아 끼운다(키 맵은 그대로). 링크를 따라 막 들어온 문서에서는, 들어오기 **전에** 그 편집기에 적어 둔 점프로는 가지 않는다 — 앱의 뒤로가 먼저다. Visual 모드에서는 아무것도 안 한다. 문서 안 점프(`gg` · `G` · `/` · `'a`)의 `Ctrl+O` 는 Vim 것 | `gf` 다음 `Ctrl+O` 가 늘 떠난 링크로 돌아오게 |
+| G4 | `Ctrl+O` 로 이미 돌아온 뒤의 `Alt+,` 가 같은 자리를 한 번 더 가리키지 않게, `navStep` 은 지금 자리와 같은 항목을 건너뛴다 | 두 이력이 겹치는 곳 |
+| G5 | 같은 문서 안 `#제목` 의 맨 위 스크롤은 한 박자 뒤에 보낸다 | Vim 이 키를 처리한 뒤 커서를 "가까운 쪽"으로 끌어와 같이 보낸 "맨 위"를 덮는다 |
+
+가져온 폴더(`@별칭`) 문서의 상대 링크(`sub/c.md#절` · `../문서.md`)는 그 폴더 안에서 풀린다(전부터 `resolveViewPath` 가 그랬다 — 테스트 · 화면으로 확인).
+
+코드: `lib/md/links.ts`(새 — 판단 · 슬러그 · `<a>` 속성), `lib/md/followLink.ts`(새), `lib/vim/jumpList.ts` · `lib/vim/links.ts`(새), `lib/viewPaths.ts`(새 — `mdContext` 에서 옮김), `components/MdLink.tsx`(새), `components/mdContext.ts` · `PreviewPane.tsx` · `HybridTable.tsx` · `hybrid.ts` · `MarkdownPane.tsx` · `Workbench.tsx`(두 명령), `lib/nav.ts`(`anchor` · `record` · `only` · `except`), `lib/navHistory.ts`, `lib/contextMenu.ts`, `lib/vimMode.ts`(import 와 `installVimLinks(m)` 한 줄), `shortcuts-table.mjs`.
+
+범위 밖: 참조식 링크 `[글][이름]` 을 편집기 커서에서 따라가기(미리보기에서는 된다), 위키 링크 `[[…]]`, 표 칸 편집과 겹치지 않는 하이브리드 표 링크 열기.
+
+### 72.1 확인한 것
+
+`npx tsc -b` · `npm test`(새 파일 `links.test.ts` · `jumpList.test.ts` — 링크 종류 · 가져온 폴더 경로 · 커서 자리 판단 · 속성 왕복 · 슬러그 · 목록의 처음 · 끝 · 링크 도착 · 편집기마다) · `npm run build`(Vim 청크 크기 그대로) · `npm run lint`(새 경고 없음).
+
+dev `?opfs` + 내장 브라우저: `gf` 로 같은 문서 제목(맨 위) → `Ctrl+O` 로 링크 줄 → `Ctrl+I` 앞으로. `gd` 로 `b.md#둘째-절` → `Ctrl+O` 로 `a.md` 의 링크 줄. `b.md` 에 전에 뛴 기록이 있어도 `Ctrl+O` 는 `a.md` 로. 문서 안 `G` → `Ctrl+O` → `Ctrl+I` 는 그 문서 안에서. 없는 제목은 문서만 열고 알림. 웹 · 맨 주소는 `window.open(…, '_blank', 'noopener,noreferrer')`(함수를 바꿔 확인). 링크 아닌 곳의 `gd` 는 아무것도 안 함. 맥락 메뉴 이름 3종, 팔레트 명령. 미리보기의 `#제목` · `b.md#제목` 링크. 하이브리드 표 칸 링크는 `data-doc-link` 가 붙고 누르면 편집. 가져온 폴더의 `sub/c.md#절` · `../` 링크와 `Ctrl+O`. "오른쪽 창에 열기"(`#제목` · `b.md#제목`)는 **StrictMode 를 잠깐 끄고** 확인했다 — 개발 빌드에서는 이미 읽어 둔 문서를 새 창에 열 때 예약해 둔 제목을 effect 두 번 실행으로 사라질 첫 편집기가 받아 버린다(배포 빌드에는 없다. §47 의 `이름:줄` 도 같은 `requestLine` 길이라 같을 것으로 보인다 — 확인하지 않았다).
+
+### 72.2 확인하지 못한 것 (TESTCASES §66)
+
+- 실제 키보드의 `Ctrl+O`(브라우저 · Edge 앱의 파일 열기 창이 안 뜨는지) · 웹 링크가 실제로 새 탭에 뜨는지 · 실제 폴더 · 가져온 폴더 · 배포 빌드 · Mac · 한글 IME 상태의 `gf`.
+
+## 73. 트리 포커스 · Vim 갈래 합치기 (2026-12-11)
+
+Vim 사용자 피드백(계획서 F5 · F6)과, 세션 다섯으로 나눠 만든 §68–§72 를 한 트리에 합치며 정리한 것. 원칙 확인: 1 맞음(키보드로 트리에), 2 맞음(Vim 코드는 켤 때만 받는다), 나머지 해당 없음.
+
+| # | 결정 | 근거 |
+|---|---|---|
+| T1 | 패널 포커스(`Workbench` 의 `focusLater`)는 **받을 때까지 다시 시도**한다 — 40ms 마다 최대 11번, 보이는 것(`offsetParent`)이 실제로 포커스를 받았는지 본다. 이미 펴져 있어도 바로 못 받으면 같은 길 | 전에는 60ms 뒤 한 번뿐 — 큰 폴더 · 집중 모드에서 나올 때 그리기가 늦으면 포커스가 사라졌다(F6 후보 ①). 문서 창의 `focusTabPane` 과 같은 꼴 |
+| T2 | `Ctrl+Shift+E`(팔레트 "파일 트리로 포커스")는 트리 커서를 **지금 문서로** 옮기고(위 폴더를 펴고) 보이게 스크롤한 뒤 포커스. 트리가 모르는 문서면 커서를 그대로 둔다. 창 옮기기(`F6` · `Shift+F6` · `Ctrl-w h` · "포커스: 왼쪽 창")는 커서를 옮기지 않는다 | 커서가 예전 자리(화면 밖)에 있으면 포커스가 가도 보이지 않았다(F6 후보 ③). VS Code 의 탐색기 포커스와 같다. 창 옮기기는 창 사이를 오가는 것이라 트리 안 자리를 지킨다 |
+| T3 | 조합 중(`isComposing`) 키를 전역 키 처리기가 건너뛰는 것(F6 후보 ②)은 그대로 둔다 | 실제 IME 로 재현을 본 뒤 정한다 — 자동화는 입력기를 못 띄운다 |
+| T4 | §68 · §69 · §70 · §72 의 Vim 코드(`lib/vim/` 의 `ime` · `tabNotice` · `gutter` · `windows` · `links`)는 `lib/vim/extras.ts` 하나로 묶어 `loadVim` 이 패키지와 같이 `import()` — 따로 청크(7.8 kB) | 세션마다 `vimMode.ts` 에 정적 import 로 붙여 앱 번들에 들었다(원칙 2). 꺼져 있을 때도 쓰는 `vim/jumpList.ts`(링크 따라가기)는 앱 번들에 남는다 |
+| T5 | "설치한 앱 창인가" 판단은 `vim/tabNotice.ts` 의 `isAppWindow` 하나 — `vim/windows.ts` 는 그것을 부른다 | 두 세션이 같은 판단을 따로 만들었다 |
+| T6 | 단축키 표의 `Vim (켰을 때)` 묶음은 하나 — 창 · 탭 · 접기 → 링크 → 줄 번호 · 마크 → 한글 순서 | 세 세션이 같은 이름의 묶음을 따로 만들었다 |
+
+F5(`Alt+1` 만 안 됨)는 dev 에서 재현되지 않았다 — 트리 · 그리드 · Vim Normal 편집기에서 `Alt+1` · `Alt+2` 모두 그 탭으로 갔다(자동화 키). 코드도 `Alt+1` ~ `Alt+9` 가 같은 길이다. 다른 프로그램의 전역 단축키일 가능성이 남아 피드백 준 분께 조건을 묻는다(HANDOFF §3.4).
+
+코드: `components/Workbench.tsx`(`focusNow` · `focusLater` 다시 시도 · `focusPanel` · 명령 `focusTree`), `lib/nav.ts`(`requestTreeReveal` · `onTreeRevealRequest`), `components/FileTree.tsx`(요청을 받아 커서 · 펴기 · 스크롤), `lib/vim/extras.ts`(새), `lib/vimMode.ts`(`loadVim` · `buildExtension`), `lib/vim/windows.ts`(`isAppWindow`).
+
+### 73.1 확인한 것
+
+`npx tsc -b` · `npm test` · `npm run build` · `npm run lint`(새 경고 없음). dev `?opfs` + 내장 브라우저: 트리 커서를 `코드.md` 에 두고 `개요.md` 를 편집하다 `Ctrl+B` 로 트리를 접은 뒤 `Ctrl+Shift+E` → 트리가 펴지고 포커스, 커서가 `개요.md`. `F6` · `Shift+F6` 로 트리에 오가면 커서는 그대로. 합친 뒤 한 번에: `Ctrl+P`(Vim Normal 에서 파일 검색), `gf` 로 다른 문서 → `Ctrl+O` 로 돌아오기, `:set rnu` 줄 번호 · 거리, `ma` 마크 칸, `za` 접기 · 펴기, `gt` · `3gt`, `:vs` · `:q`, 키 충돌 대화상자(Vim 단추 오른쪽 클릭). 콘솔 오류 없음.
+
+시험할 때 주의: 자동화의 `shift+g` 는 `key: 'g'` + Shift 로, `:` 는 `code` 없이 와서 Vim 이 읽지 못한다(실제 키보드와 다른 값). `key: 'G'` · `key: ':'` + `code: 'Semicolon'` 으로 이벤트를 보내면 된다.
+
+### 73.2 확인하지 못한 것 (TESTCASES §67)
+
+- 실제 폴더 · 큰 폴더 · 집중 모드에서 나와서의 `Ctrl+Shift+E`, 한글을 치다 바로 `Ctrl+Shift+E`(T3), `Alt+1`(F5) — Jay.
+
+## 74. Vim 키 충돌 다시 보기 · 리뷰 고침 (2026-12-12)
+
+§68–§73 을 합친 뒤 Vim 모드의 키 길을 모드마다(Normal · Insert · Visual) 실제 이벤트로 따라가 보고, 변경분을 따로 리뷰해 나온 것을 고쳤다. Windows 에서 충돌 표(§71)대로 나뉘는 것은 그대로 맞았다. 원칙 확인: 1 맞음(키보드로 되는 것을 늘림), 나머지 해당 없음.
+
+| # | 결정 | 근거 |
+|---|---|---|
+| K1 | **그냥 `Ctrl+글자` 가 아닌 전역 단축키**(`commandByCombo` 에 있는 `Alt+1` ~ `Alt+9` · `Alt+]` · `Alt+[` · `Alt+W` · `Alt+,` · `Alt+.` · `Ctrl+Shift+P` · `Ctrl+Alt+…` · `F6` · `F1` …)는 늘 앱 키 — Vim 을 건너뛴다(`vimMode.ts` 의 `isAppKey`). 그냥 `Ctrl+글자` 는 여전히 충돌 표대로, Mac 의 물리 Control 키도 Vim 에게 | Vim 코어는 이런 키에 뜻이 없어도 그냥 넘기지 않는다. ① **Mac** 의 Normal · Visual 에서 매핑 없는 `Option+글자` 를 삼킨다(특수 문자가 들어가지 않게, `vim.js` 의 `findKey`) — 탭 옮기기 · 뒤로 · 탭 닫기가 Vim 모드에서 모두 먹지 않았다. 피드백의 F5(`Alt+1` 만 안 됨)가 Mac 이었다면 이것이 원인일 수 있다. ② 어디서나 `m` · `f` · `r` · `"` 처럼 **글자를 기다리는 중**이면 다음 키를 그 글자로 먹는다(글자가 아니면 빈 글자로) — `F6` · `Ctrl+Shift+P` 가 한 번 먹지 않았다 |
+| K2 | `Ctrl-w` 다음 글자는 **Ctrl 을 누른 채 쳐도 같다** — `Ctrl-w Ctrl-w` · `Ctrl-w Ctrl-h` … (`h j k l v s w p q`, `vim/windows.ts` 의 `WINDOW_CTRL_KEYS`). `c` 는 Vim 에서도 취소라 뺀다. 그리고 `Ctrl-w` 를 받고 기다리는 동안의 다음 키는 앱 키라도 Vim 이 받는다(`windowKeyPending`) | 짝이 없을 때: `Ctrl-w Ctrl-h` 는 `Ctrl+H`(앱 키)가 바꾸기 패널을 띄우고 Vim 에는 `Ctrl-w` 가 남아 다음 `h` 와 이어졌다. `Ctrl-w Ctrl-w` 의 두 번째 `Ctrl+W` 는 아무도 막지 않았다 — 설치한 앱 창에서는 브라우저 기본 동작(창 닫기)으로 갈 수 있다(실제로 닫히는지는 앱 창에서만 볼 수 있어 확인하지 못했다). Vim 사용자가 흔히 치는 손버릇이다 |
+| K3 | Normal 의 `Tab` 은 Vim 처럼 `Ctrl-i`(점프 목록 앞으로), `Ctrl-]` 는 `gf` 와 같은 링크 따라가기(`vim/links.ts`). Visual · Insert 의 `Tab` 은 그대로 들여쓰기 | Vim 이 매핑하지 않은 키는 편집기 키맵으로 가서 Normal 에서 글이 바뀌었다(`Tab` · `Ctrl+]` 들여쓰기). `Ctrl-]` 는 Vim 도움말의 링크(태그) 키다. `Ctrl+Enter`(빈 줄 넣기) · `Alt+↑↓`(줄 옮기기) · `Ctrl+/`(주석) 같은 수정자 키는 단축키 표에 적힌 편집기 명령이라 그대로 둔다 |
+| K4 | 링크를 **오른쪽 창에 열 때**는 탭을 먼저 열고, `#제목` 은 그 탭의 편집기에만 보낸다 — 줄 요청(`lib/nav` 의 `LineTarget`)에 `tab` 을 더했고, `openFileSide` 는 연 탭의 id 를 돌려준다. 내 것이 아니라며 넘긴 요청은 남겨 둔다(`onLineRequest`) — 그 탭의 편집기가 뒤에 켜지며 받는다 | 같은 문서가 다른 묶음의 뒤쪽 탭 · 세 번째 창에 이미 떠 있으면 그 편집기가 요청을 받아 버려, 새로 연 오른쪽 탭은 1행에 있었다(뒤쪽 탭이 제목으로 가고 포커스도 다퉜다) |
+| K5 | 패널 포커스(§73 T1 의 `focusNow`)는 **포커스가 그 패널(flexlayout 탭 내용) 안에 있으면** 받은 것으로 본다 | 트리를 접은 채 팔레트 "이름으로 거르기" → 이름 칸이 먼저 포커스를 받아(이미 다른 곳으로 옮겨 감) "받지 못했다" 로 보고 다시 시도하며 트리 본문이 포커스를 도로 가져왔다. §73 T1 이 만든 회귀 |
+| K6 | `Ctrl+Shift+E` 로 커서가 이미 지금 문서일 때 직접 스크롤했으면 "보였다" 로 적는다(`FileTree` 의 `shown`) | 안 적으면 트리를 다시 읽을 때(저장 표시 …) 한 번 더 커서로 끌려갔다 |
+| K7 | 팔레트의 "뒤로" · "앞으로" 가 켜지는 판단(`navCan`)은 실제 이동(`navStep`)과 같게 — 지금 자리 · 없어진 문서만 남으면 꺼진다(`navCanGo`) | §72 에서 `navStep` 만 지금 자리를 건너뛰게 해, 켜져 있는데 누르면 "더 뒤로 갈 곳이 없습니다" 가 뜰 수 있었다 |
+
+Windows 에서 본 키 길(Vim 켬, 편집기에 포커스). **Normal · Visual**: Vim 이 받는 것 — `Ctrl+B D V A X Y`(충돌 표의 기본값), `Ctrl+E U O I R C [`(앱이 쓰지 않는 키), 이제 `Tab` · `Ctrl+]`. 앱 · 편집기가 받는 것 — `Ctrl+S H P F`, 그리고 `Ctrl+Shift` · `Ctrl+Alt` · `Alt` 조합과 F 키 전부. **Insert**: Vim 은 `Ctrl+D U O R W [ C` · `Esc` 만, 나머지(`Ctrl+B` 트리 · `Ctrl+V` 붙여넣기 · `Ctrl+A` 모두 선택 …)는 앱 · 편집기 · 브라우저. `:` 프롬프트 안은 `Esc` · `Ctrl+U` · `↑↓` 만 프롬프트가 받는다.
+
+코드: `lib/vimMode.ts`(`isAppKey` · `windowKeyPending`), `lib/vim/windows.ts`(`WINDOW_CTRL_KEYS`), `lib/vim/links.ts`(`Ctrl-]` · `Tab`), `lib/md/followLink.ts` · `lib/nav.ts`(`tab` · 남겨 두는 요청) · `components/MarkdownPane.tsx` · `components/Workbench.tsx`(`openFileSide` 반환 · `focusNow` · `navCanGo`), `components/FileTree.tsx`, `lib/navHistory.ts`. 테스트: `vimMode.test.ts` · `vim/windows.test.ts` · `nav.test.ts`(새) · `navHistory.test.ts`.
+
+### 74.1 확인한 것
+
+`npx tsc -b` · `npm test`(871) · `npm run build` · `npm run lint`(새 경고 없음). dev `?opfs` + 내장 브라우저, 키는 `KeyboardEvent` 를 편집기에 보내 누가 받는지(Vim · 편집기 · 앱) 보았다: 모드별 단축키 61개, `m` · `f` · `r` · `"` 다음의 `Alt+1` · `Ctrl+Shift+P` · `F6`(앱), 실행 중인 Vim 모듈의 `CodeMirror.isMac` 을 켜고 Normal 의 `Option+1` · `]` · `W` · `,`(앱, 명령이 아닌 `Option+X` 는 그대로 Vim), `Ctrl-w Ctrl-h`(바꾸기 패널 안 뜸, 남는 `Ctrl-w` 없음) · `Ctrl-w Ctrl-w`(막힘) · `Ctrl-w Ctrl-p`, 혼자 누른 `Ctrl+H` 는 여전히 바꾸기. Normal 의 `Tab` · 링크 밖 `Ctrl+]` 는 글을 바꾸지 않고, 링크 위 `Ctrl+]` 는 따라간다. "커서의 링크를 오른쪽 창에 열기"(`아이템.md#설치`, 왼쪽 묶음 뒤쪽 탭에 같은 문서) — 오른쪽 탭이 있을 때와 새로 만들 때 모두 오른쪽만 그 제목(53행)으로, 뒤쪽 탭은 1행 그대로(새로 만드는 쪽은 §72.1 처럼 **StrictMode 를 잠깐 끄고** 확인). 트리를 접은 채 "이름으로 거르기" → 이름 칸에 남는다, 펴진 채도 같다, `Ctrl+Shift+E`(커서가 지금 문서로) · "폴더 훑어보기"(격자로) 그대로.
+
+시험할 때 주의: 내장 브라우저 창이 가려져 있으면 `document.hasFocus()` 가 false 라 `focus()` 를 불러도 focus 이벤트가 오지 않는다(트리의 `onFocus` 가 돌지 않는다) — 화면을 한 번 누른 뒤 시험한다. 팔레트를 `KeyboardEvent` 로 몰 때 `focus()` 만으로 옮긴 편집기는 활성 묶음이 아니어서 팔레트가 닫히며 다른 묶음으로 돌아간다 — 클릭으로 옮긴 뒤 시험한다.
+
+### 74.2 확인하지 못한 것 (TESTCASES §68)
+
+- 실제 Mac 의 `Option+1` · `Option+]`, 설치한 앱 창의 `Ctrl-w Ctrl-w` · `Ctrl-w Ctrl-h`, 트리를 휠로 넘긴 뒤 저장해도 끌려가지 않는지(K6) — Jay.
+
 ## 15. 출처
 
 - 기성품: VS Code mermaid 확장 https://github.com/mjbvz/vscode-markdown-mermaid · Edit CSV https://github.com/janisdd/vscode-edit-csv · SilverBullet https://docs.silverbullet.md/CHANGELOG · Obsidian 메모리 보고 https://forum.obsidian.md/t/question-about-obsidian-software-performance/75588

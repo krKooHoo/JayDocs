@@ -4,7 +4,7 @@ import { keysOf, registerCommands, runCommand, tip } from '../lib/commands'
 import { registerSpotReader, type SpotReader, type TreeSpot } from '../lib/contextMenu'
 import { DOC_EXTS_LABEL, fileTypeOf } from '../lib/filetypes.mjs'
 import { splitRootPath } from '../lib/roots.mjs'
-import { onQuickLookRequest, onTreeCursor, onTreeFilterRequest, onTreeOpenSide, type QuickLookMode } from '../lib/nav'
+import { onQuickLookRequest, onTreeCursor, onTreeFilterRequest, onTreeOpenSide, onTreeRevealRequest, type QuickLookMode } from '../lib/nav'
 import { filterActive, filterTree } from '../lib/treeFilter'
 import { togglePinned, usePins } from '../lib/pins'
 import { notify } from '../lib/notices'
@@ -221,6 +221,25 @@ export function FileTree(p: Props) {
     const up = ancestorDirs(path)
     setExpanded((s) => (up.every((d) => s.has(d)) ? s : new Set([...s, ...up])))
   }), [])
+
+  // Ctrl+Shift+E (lib/nav requestTreeReveal) — 커서를 지금 문서로 옮기고 보이게 (DESIGN §73 F6). 트리가 모르는 문서(트리 밖)면 그대로 둔다.
+  // 커서가 이미 거기 있어도 휠로 넘겨 화면 밖일 수 있어 다시 스크롤한다
+  const revealRef = useRef<() => void>(() => {})
+  revealRef.current = () => {
+    const path = p.activePath
+    if (!path || !byPath.has(path)) return
+    setLookRoot(false)
+    setSelectedDir(parentOf(path))
+    const up = ancestorDirs(path)
+    setExpanded((s) => (up.every((d) => s.has(d)) ? s : new Set([...s, ...up])))
+    shown.current = null
+    if (cursor !== path) { setCursor(path); return }
+    // 이미 그려져 있으면 여기서 보이고 "보였다" 로 적는다 — 안 적으면 트리를 다시 읽을 때(저장 표시 …) 한 번 더 끌려간다(DESIGN §74).
+    // 상위 폴더가 접혀 있어 아직 없으면 펴진 뒤 아래의 커서 효과가 보인다
+    const el = body.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`)
+    if (el) { shown.current = path; el.scrollIntoView({ block: 'nearest' }) }
+  }
+  useEffect(() => onTreeRevealRequest(() => revealRef.current()), [])
 
   // 커서가 보이게. 커서의 항목이 사라졌으면(지워짐 · 바깥에서 없어짐) 같은 자리의 항목으로 — ↓ 가 맨 위부터 다시 가지 않게 (TC-807)
   useEffect(() => {

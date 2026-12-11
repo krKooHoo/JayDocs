@@ -1,9 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { TABLE_OP_KEYS, parseTable, unescapeCell, type TableOp } from '../lib/md/tableEdit'
 import { comboFromEvent } from '../lib/keys'
 import { minCellWidth } from '../lib/cellWidth'
+import { mdLink } from './MdLink'
 
 /** 렌더마다 새 배열을 만들지 않게 모듈 상수 (PreviewPane 을 들이면 순환 import 가 되어 따로 둔다) */
 const REMARK_PLUGINS = [remarkGfm]
@@ -20,6 +21,8 @@ export interface CellPos { row: number; col: number }
 
 export interface HybridTableProps {
   source: string
+  /** 표가 든 문서 — 칸 안 링크의 상대 경로 기준 (DESIGN §72) */
+  mdPath: string
   readOnly: boolean
   /** (row, col) 칸 글자를 바꾼다. row 0 = 머리글 */
   onEdit: (row: number, col: number, text: string) => void
@@ -41,13 +44,14 @@ const minWidthOf = (raw: string) => minCellWidth(raw, 20)
 const inline = { p: ({ children }: { children?: React.ReactNode }) => <>{children}</> }
 
 /** 칸 하나. 칸마다 마크다운을 파싱하므로 원문이 같으면 다시 그리지 않는다 (한 글자에 모든 칸이 재파싱되지 않게) */
-const Cell = memo(function Cell({ raw }: { raw: string }) {
+const Cell = memo(function Cell({ raw, components }: { raw: string; components: Components }) {
   if (!raw) return <span className="cm-hybrid-cell-empty">{' '}</span>
-  return <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={inline}>{raw}</ReactMarkdown>
+  return <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={components}>{raw}</ReactMarkdown>
 })
 
-export function HybridTable({ source, readOnly, onEdit, onAddRow, onStructure, onUndo, onLeave, onActive, focusReq }: HybridTableProps) {
+export function HybridTable({ source, mdPath, readOnly, onEdit, onAddRow, onStructure, onUndo, onLeave, onActive, focusReq }: HybridTableProps) {
   const table = useMemo(() => parseTable(source), [source])
+  const cellComponents = useMemo<Components>(() => ({ ...inline, a: mdLink(mdPath) }), [mdPath])
   const [editing, setEditing] = useState<CellPos | null>(null)
   const [draft, setDraft] = useState('')
   /** 마지막으로 문서에 보낸 글자 — 문서 쪽 글자가 이것과 다르면 밖(되돌리기 등)에서 바뀐 것 */
@@ -175,7 +179,7 @@ export function HybridTable({ source, readOnly, onEdit, onAddRow, onStructure, o
             />
           </div>
         ) : (
-          <Cell raw={rows[row]?.cells[col]?.raw ?? ''} />
+          <Cell raw={rows[row]?.cells[col]?.raw ?? ''} components={cellComponents} />
         )}
       </Tag>
     )

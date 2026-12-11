@@ -11,6 +11,7 @@ import { fileTypeOf } from './filetypes.mjs'
 import { codeColors } from './code/cmColors'
 import { foldSectionAtCursor, mdFolding, unfoldSectionAtCursor } from './md/folding'
 import { pasteImageExtension } from './md/pasteImage'
+import { lineNumbersComp, lineNumbersExtension } from './lineNumbers'
 import { vimComp, vimExtension, vimSave } from './vimMode'
 
 /** CodeMirror 공통 설정 — 마크다운 창과 평문/JSON 창이 같이 쓴다. */
@@ -147,6 +148,8 @@ export function baseExtensions(path: string, opts: EditorOptions = {}): Extensio
     // Vim 모드 (DESIGN §62) — 모든 키맵보다 앞에. 꺼져 있으면 비어 있다
     vimComp.of(vimExtension()),
     ...(opts.save && !opts.readOnly ? [vimSave.of(opts.save)] : []),
+    // 줄 번호 (DESIGN §69) — Vim 칸 다음(마크 칸이 번호 왼쪽에 온다)
+    lineNumbersComp.of(lineNumbersExtension()),
     highlightSpecialChars(),
     drawSelection(),
     dropCursor(),

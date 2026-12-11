@@ -48,6 +48,7 @@ npm run lint    # oxlint (기본 규칙). 경고만 낸다 — 지금 25건, 버
 
 - 폴더 선택 창은 자동화가 못 누른다. 화면 시험은 `http://127.0.0.1:5173/?opfs` (개발 전용) — 브라우저 안 저장소를 문서 폴더로 쓴다. 변경 감지도 실제로 돈다. 샘플 문서는 `src/lib/fsa/devSeed.ts` 에 있다: 타입 행 · enum · bool · Key 검증 오류가 든 `data/Item/Item_Table.tsv` + `Item_Field.tsv` + `Item_Calc.tsv`, 그 표를 `tsv-view` 로 임베드한 `docs/아이템.md`. 샘플은 **파일이 비어 있을 때만** 쓴다 — 샘플을 고친 뒤에는 브라우저 저장소(OPFS)를 지우고 다시 연다.
 - 빌드본(서비스 워커 포함)은 `npx vite preview`. `.claude/launch.json` 에 둘 다 있다.
+- 패키지 패치는 `patches/` 에 둔다(`patch-package`). `npm ci` 가 `postinstall` 로 적용한다 — 지금은 `@replit/codemirror-vim` · `-core` 의 한글 조합 `.` 반복(DESIGN §68 R2). 고쳐 만들 때는 `node_modules` 의 파일을 고친 뒤 `npx patch-package <패키지>`. 패키지를 올리면 패치가 맞는지 보고(맞지 않으면 설치 때 오류, CI 는 실패), 패키지가 고쳐졌으면 패치를 지운다. upstream 에 보낼 글은 `docs/upstream/`.
 - 테스트의 SagaDocs 항목은 `../SagaDocs`(이 리포 옆), `C:\Users\user\SagaDocs` 등 후보 경로나 `SAGADOCS` 환경변수에서 리포를 찾는다. 리포가 없거나, 왕복 항목은 TSV 가 하나도 없을 때, 스키마 항목은 `10-World/Tile/Tile_Field.tsv` 등 필요한 파일이 없을 때 건너뛴다(실패가 아니다).
 
 현재 상태와 다음 작업은 [HANDOFF.md](../HANDOFF.md). 전체 기능을 손으로 검증할 때는 [TESTCASES.md](../TESTCASES.md).
@@ -56,6 +57,7 @@ npm run lint    # oxlint (기본 규칙). 경고만 낸다 — 지금 25건, 버
 
 ```
 public/               manifest · 앱 아이콘
+patches/              패키지 패치(patch-package) — npm ci · npm install 이 postinstall 로 적용 (DESIGN §68 R2)
 scripts/gen-sw.mjs    npm run build 끝에 dist/sw.js 생성 (오프라인 · 자동 업데이트)
 scripts/gen-shortcuts.mjs  npm run shortcuts — SHORTCUTS.md 생성
 .github/workflows/deploy.yml  main push → 테스트 · 빌드 → GitHub Pages 배포

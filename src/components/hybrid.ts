@@ -156,6 +156,7 @@ function addRow(view: EditorView, wrap: HTMLElement, h: Holder) {
 function tableElement(view: EditorView, wrap: HTMLElement, h: Holder) {
   return createElement(HybridTable, {
     source: h.code,
+    mdPath: h.mdPath,
     readOnly: view.state.readOnly,
     onEdit: (row: number, col: number, text: string) => {
       const at = tableAt(view, wrap, h)

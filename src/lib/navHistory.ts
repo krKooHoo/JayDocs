@@ -36,19 +36,20 @@ export function navJump(h: NavHistory, from: NavLoc, to: NavLoc): NavHistory {
   return { entries: trimmed, index: trimmed.length - 1 }
 }
 
-/** 뒤로(-1) · 앞으로(+1). current: 지금 자리(떠나는 자리로 고쳐 적는다). 없어진 문서는 건너뛴다 */
+/** 뒤로(-1) · 앞으로(+1). current: 지금 자리(떠나는 자리로 고쳐 적는다). 없어진 문서와 지금 있는 자리는 건너뛴다 */
 export function navStep(h: NavHistory, dir: -1 | 1, current: NavLoc | null, exists: (path: string) => boolean): { history: NavHistory; target: NavLoc } | null {
   let i = h.index + dir
-  while (i >= 0 && i < h.entries.length && !exists(h.entries[i].path)) i += dir
+  // 지금 자리 — Vim 의 `Ctrl+O` 로 이미 돌아와 있을 수 있다 (DESIGN §72). 거기로 "가면" 아무것도 안 움직인다
+  while (i >= 0 && i < h.entries.length && (!exists(h.entries[i].path) || (current && same(current, h.entries[i])))) i += dir
   if (i < 0 || i >= h.entries.length) return null
   const entries = h.entries.slice()
   if (current && h.index >= 0) entries[h.index] = current
   return { history: { entries, index: i }, target: entries[i] }
 }
 
-export function navCan(h: NavHistory, dir: -1 | 1): boolean {
-  const i = h.index + dir
-  return i >= 0 && i < h.entries.length
+/** 그쪽으로 갈 곳이 있나 — `navStep` 과 같은 판단(지금 자리 · 없어진 문서는 건너뛴다, DESIGN §74) */
+export function navCan(h: NavHistory, dir: -1 | 1, current: NavLoc | null = null, exists: (path: string) => boolean = () => true): boolean {
+  return navStep(h, dir, current, exists) !== null
 }
 
 /** 이름 바꾸기 · 옮기기 — 그 경로(폴더면 그 아래도)를 새 경로로 */
@@ -131,6 +132,11 @@ export function noteRename(from: string, to: string) {
  * 뒤로 · 앞으로 한 걸음. active: 지금 문서. open: 그 자리를 연다 (문서가 다르면 열고, 줄이 있으면 그 줄로).
  * 갈 곳이 없으면 false
  */
+/** 팔레트의 뒤로 · 앞으로를 켤지 — `navGo` 가 실제로 갈 수 있을 때만 */
+export function navCanGo(dir: -1 | 1, active: string | null, exists: (path: string) => boolean): boolean {
+  return navCan(history, dir, active ? locOf(active) : null, exists)
+}
+
 export function navGo(dir: -1 | 1, active: string | null, exists: (path: string) => boolean, open: (loc: NavLoc, sameDoc: boolean) => void): boolean {
   const step = navStep(history, dir, active ? locOf(active) : null, exists)
   if (!step) return false

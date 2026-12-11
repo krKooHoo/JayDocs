@@ -47,6 +47,22 @@ describe('기록 규칙', () => {
     expect(navStep(EMPTY_HISTORY, -1, null, all)).toBeNull()
   })
 
+  it('지금 있는 자리는 건너뛴다 — 이미 돌아와 있어도 한 번에 더 뒤로 (DESIGN §72)', () => {
+    let h = navJump(EMPTY_HISTORY, { path: 'x.md', line: 1 }, { path: 'a.md', line: 5 })
+    h = navJump(h, { path: 'a.md', line: 5 }, { path: 'a.md', line: 50 })
+    // Vim 의 Ctrl+O 로 5줄에 돌아와 있다
+    expect(navStep(h, -1, { path: 'a.md', line: 5 }, all)!.target).toEqual({ path: 'x.md', line: 1 })
+    expect(navStep(navJump(EMPTY_HISTORY, { path: 'a.md', line: 5 }, { path: 'a.md', line: 50 }), -1, { path: 'a.md', line: 5 }, all)).toBeNull()
+  })
+
+  it('갈 수 있나(팔레트의 켜짐)는 navStep 과 같은 판단 — 지금 자리 · 없어진 문서만 남으면 꺼진다 (DESIGN §74)', () => {
+    const h = navJump(EMPTY_HISTORY, { path: 'a.md', line: 10 }, { path: 'a.md', line: 50 })
+    expect(navCan(h, -1)).toBe(true)
+    expect(navCan(h, -1, { path: 'a.md', line: 10 }, all)).toBe(false) // 커서를 손으로 10줄에 돌려놓았다
+    expect(navCan(h, -1, { path: 'a.md', line: 30 }, all)).toBe(true)
+    expect(navCan(navJump(EMPTY_HISTORY, { path: 'gone.md' }, { path: 'c.md' }), -1, null, (p) => p !== 'gone.md')).toBe(false)
+  })
+
   it('이름 바꾸기 — 그 경로와 폴더 아래', () => {
     const h = navJump(EMPTY_HISTORY, { path: 'docs/a.md', line: 3 }, { path: 'docsx/b.md' })
     expect(navRename(h, 'docs', 'notes').entries.map((e) => e.path)).toEqual(['notes/a.md', 'docsx/b.md'])

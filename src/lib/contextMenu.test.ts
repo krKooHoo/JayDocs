@@ -41,6 +41,7 @@ const SPOTS: ContextSpot[] = [
   tree({ path: '@Lib', isDir: true, mountAlias: 'Lib', isMountRoot: true }), tree({ path: '@Lib/x.md', mountAlias: 'Lib', writable: false }),
   md(), md({ mode: 'hybrid', table: true, link: 'b.md', tsvView: 'c.tsv', mermaid: true }), md({ markdown: false, json: true }), md({ readOnly: true, table: true }),
   { zone: 'tab', title: 'a.md', path: 'a.md' }, { zone: 'tab', title: 'x', path: null }, { zone: 'app', title: 'JayDocs' },
+  { zone: 'app', title: 'Vim 모드', vim: true },
 ]
 
 describe('자리 판단 함수', () => {
@@ -134,10 +135,23 @@ describe('자리 판단 함수', () => {
     // 표 · 링크가 아닌 자리에는 그 명령이 없다
     expect(markdownContextIds(md())).not.toContain('mdTableRowBelow')
     expect(markdownContextIds(md())).not.toContain('openLinkAtCursor')
+    // 웹 주소는 새 브라우저 탭뿐 — 오른쪽 창 항목은 없다 (DESIGN §72)
+    const web = markdownContextIds(md({ link: 'https://a.com', linkKind: 'web' }))
+    expect(web).toContain('openLinkAtCursor')
+    expect(web).not.toContain('openLinkAtCursorSide')
+    expect(markdownContextIds(md({ link: '#설치', linkKind: 'anchor' }))).toContain('openLinkAtCursorSide')
     // 글 문서(.json)는 보기 모드가 없고 정렬이 있다
     const json = markdownContextIds(md({ markdown: false, json: true }))
     expect(json).toContain('formatJson')
     expect(json).not.toContain('viewSource')
+  })
+
+  it('Vim — 편집기 메뉴에 켜고 끄기 · 키 충돌 고르기(미리보기 전용은 빼고), 상단 Vim 단추는 그 둘만 (DESIGN §71)', () => {
+    const ids = markdownContextIds(md())
+    expect(ids.indexOf('vimKeyConflicts')).toBe(ids.indexOf('toggleVim') + 1)
+    expect(markdownContextIds(md({ mode: 'preview' }))).not.toContain('vimKeyConflicts')
+    expect(contextIds({ zone: 'app', title: 'Vim 모드', vim: true })).toEqual(['toggleVim', 'vimKeyConflicts'])
+    expect(contextIds({ zone: 'app', title: 'JayDocs' })).not.toContain('vimKeyConflicts')
   })
 
   it('탭 — 닫기 · 다른 탭 닫기 · 분할', () => {
