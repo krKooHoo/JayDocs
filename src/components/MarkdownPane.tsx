@@ -427,7 +427,7 @@ export function MarkdownPane({ path, onSplit }: { path: string; onSplit: () => v
         {(mode === 'split' || mode === 'preview') && ready && <PreviewPane path={path} lines={mode === 'split' || (mode === 'preview' && skimShown)} />}
         {skimShown && <SkimPanel key={'skim:' + path} path={path} mode={mode} view={skimView} ping={skimPing} body={bodyRef} />}
       </div>
-      <DocStatus path={path} extra={vimStatus && mode !== 'preview' ? <span className="ds-item ds-vim" title="Vim 모드 — 켜고 끄기는 팔레트의 'Vim 모드 끄기'">VIM: {vimStatus}</span> : null} />
+      <DocStatus path={path} extra={vimStatus && mode !== 'preview' ? <span className="ds-item ds-vim" title="Vim 모드 — 끄기는 상단의 Vim 단추 · Alt+Enter · 팔레트">VIM: {vimStatus}</span> : null} />
     </div>
   )
 }

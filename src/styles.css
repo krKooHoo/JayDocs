@@ -166,6 +166,7 @@ kbd {
 .brand { font-weight: 700; letter-spacing: 0.2px; }
 .root { color: var(--muted); max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border-color: transparent; }
 .root:hover { color: var(--fg); border-color: var(--border); }
+.topbar button.vim-toggle.is-on { color: var(--accent); border-color: var(--accent); }
 .topbar-error { color: var(--danger); max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 알림 줄 — 방금 한 동작의 결과와 실패 (components/NoticeHost.tsx). 대화상자(.overlay.is-dialog)보다 아래 */
 .notices {

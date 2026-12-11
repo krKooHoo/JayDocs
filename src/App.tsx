@@ -28,6 +28,7 @@ import { PatchNotesDialog } from './components/PatchNotesDialog'
 import { announceVersion } from './lib/patchNotes'
 import { KeyHints } from './components/KeyHints'
 import { toggleKeyHints } from './lib/keyHints'
+import { useVimMode } from './lib/vimMode'
 import { DialogHost } from './components/DialogHost'
 import { NoticeHost } from './components/NoticeHost'
 import { askConfirm, askText, dialogOpen } from './lib/dialogs'
@@ -212,6 +213,8 @@ function Workspace({ layoutId }: { layoutId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [overlay, setOverlay] = useState<Overlay>(null)
   const bench = useRef<WorkbenchHandle>(null)
+  /** 상단 막대의 Vim 단추 (DESIGN §62 V3) */
+  const vim = useVimMode()
   // 업데이트가 적용된 뒤 처음 뜰 때 한 번 — 새 버전을 알리고 패치 노트로 이끈다 (DESIGN §67). 처음 설치 · 같은 버전은 조용히
   useEffect(() => {
     const v = announceVersion()
@@ -1040,6 +1043,7 @@ function Workspace({ layoutId }: { layoutId: string }) {
         <button data-command="saveAll" onClick={() => void store.saveAll()} disabled={dirtyCount === 0} title={tip('모두 저장', 'saveAll')}>
           모두 저장{dirtyCount ? ` (${dirtyCount})` : ''}
         </button>
+        <button data-command="toggleVim" className={'vim-toggle' + (vim ? ' is-on' : '')} aria-pressed={vim} onClick={() => runCommand('toggleVim')} title={tip(`Vim 모드 ${vim ? '끄기' : '켜기'} — 모든 텍스트 편집기 (그리드 · 표 칸 제외). Alt+Enter 메뉴에도 있다`, 'toggleVim')}>Vim</button>
         <button data-command="toggleTheme" onClick={toggleTheme} title={tip('다크 / 라이트', 'toggleTheme')}>{theme === 'dark' ? '☀' : '☾'}</button>
         <button data-command="help" onClick={() => setOverlay({ kind: 'help' })} title={tip('단축키', 'help')}>?</button>
       </header>

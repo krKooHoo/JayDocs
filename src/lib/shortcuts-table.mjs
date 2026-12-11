@@ -36,7 +36,7 @@ export const SHORTCUTS = [
       { hint: { at: 'app', label: '가져오기 (폴더 · 파일)' }, keys: 'Ctrl+Shift+O', label: '가져오기 창 — 창 안의 "폴더 고르기…" · "파일 고르기…" 로 다른 폴더나 파일 하나를 원래 자리에서 @별칭 으로 연다 (파일 하나면 그 파일을 고치는 것만 된다. 해제·읽기 전용은 트리 오른쪽 클릭 또는 팔레트). 파일 탐색기에서 폴더 · 파일을 파일 트리에 끌어다 놓아도 된다', command: 'importFolder' },
       { keys: 'Ctrl+Alt+D', label: '다크 / 라이트 전환', command: 'toggleTheme' },
       { keys: 'Esc', label: '팔레트 · 도움말 · 대화상자 · 메뉴 · 드롭다운 닫기, 셀 편집 취소' },
-      { keys: '(키 없음) 팔레트 "Vim 모드 켜기 / 끄기"', label: 'Vim 모드 — 모든 텍스트 편집기(.md 소스 · 하이브리드 · 분할, .txt, .json)에 Vim 키. 처음엔 꺼짐, 이 브라우저에 기억한다. 켜면 상태 줄에 VIM: NORMAL / INSERT / VISUAL. Ctrl+S · :w 저장, Ctrl+F · Ctrl+H 찾기 · 바꾸기, Ctrl+Shift+P 팔레트는 그대로이고, Normal 모드의 다른 Ctrl 키(Ctrl+D · Ctrl+U · Ctrl+R · Ctrl+V …)는 Vim 의 뜻. 그리드 · 하이브리드 표 칸 · 대화상자 칸은 아니다' },
+      { keys: '상단 "Vim" 단추 · Alt+Enter · 팔레트 "Vim 모드 켜기 / 끄기"', label: 'Vim 모드 — 모든 텍스트 편집기(.md 소스 · 하이브리드 · 분할, .txt, .json)에 Vim 키. 처음엔 꺼짐, 이 브라우저에 기억한다. 켜면 상태 줄에 VIM: NORMAL / INSERT / VISUAL. Ctrl+S · :w 저장, Ctrl+F · Ctrl+H 찾기 · 바꾸기, Ctrl+Shift+P 팔레트는 그대로이고, Normal 모드의 다른 Ctrl 키(Ctrl+D · Ctrl+U · Ctrl+R · Ctrl+V …)는 Vim 의 뜻. 그리드 · 하이브리드 표 칸 · 대화상자 칸은 아니다' },
     ],
   },
   {

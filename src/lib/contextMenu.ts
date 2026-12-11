@@ -175,7 +175,10 @@ export function markdownContextIds(s: MarkdownSpot): string[] {
     // 절 옮기기 · 단계 (DESIGN §53)
     if (s.mode !== 'preview') ids.push('mdSectionUp', 'mdSectionDown', 'mdSectionDemote', 'mdSectionPromote')
   }
-  ids.push('toggleSkim', 'toggleInvisibles', ...DOC_TAIL_IDS, 'saveAsTemplate')
+  ids.push('toggleSkim', 'toggleInvisibles')
+  // Vim 모드 (DESIGN §62 V3) — 편집기가 있을 때. 읽기 전용 편집기도 모션 · 검색은 된다
+  if (s.mode !== 'preview') ids.push('toggleVim')
+  ids.push(...DOC_TAIL_IDS, 'saveAsTemplate')
   return s.readOnly ? ids.filter((id) => !EDIT_IDS.has(id)) : ids
 }
 
